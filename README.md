@@ -291,3 +291,72 @@ Route recommandée : `GET /api/v1/search/documents/telecharger?type=sujet|cours&
 ## Statistiques quotidiennes (CE-21)
 
 Chaque téléchargement fait un UPSERT atomique dans `stats_quotidiennes (jour, type, cible_id)` : une ligne par jour et par document, quel que soit le trafic. L'historique par utilisateur (`telechargements`) est limité à une ligne par (utilisateur, cours). Les recherches sans résultat sont comptées par jour dans `recherches_vides` (terme normalisé, 100 caractères max). `GET /api/v1/stats?depuis=&jusqua=` (admin) renvoie total, courbe par jour, 10 documents les plus téléchargés et 20 termes sans résultat. `npm run db:purge-ip` supprime aussi les termes de plus de `STATS_RETENTION_DAYS` jours (180 par défaut). Migration `20261030000011` : reprend l'historique existant, agrégé par jour (le retour arrière ne restaure pas les lignes dédoublonnées).
+
+## Évolutions de novembre 2026
+
+Résumé de ce qui a été ajouté après CE-21. Les migrations `20261030000012` à `20261030000015` sont dans `migrations/`. La base de production n'a pas de table `SequelizeMeta` : le SQL se lance à la main sur Vercel, **une commande par exécution** (l'éditeur refuse plusieurs commandes à la fois).
+
+### Rôles et super administrateur
+
+Quatre rôles : `etudiant`, `enseignant`, `admin`, `super_admin` (`src/utils/roles.js` : `estSuperAdmin`, `estAdmin`, `estCompteAdmin`). `authorize('admin')` accepte aussi `super_admin`.
+
+- Un compte admin créé par un admin simple démarre `en_attente`. Seul un `super_admin` peut l'activer, le suspendre, changer son statut ou son rôle, ou le supprimer.
+- Un admin peut faire passer un compte entre `etudiant` et `enseignant`. Le `super_admin` peut attribuer tous les rôles (`PATCH /users/:id/role`, `PATCH /users/:id/statut`).
+- Gardes : pas de changement de son propre rôle, pas d'auto-désactivation, le dernier `super_admin` actif est protégé. Une suspension, un passage en attente ou un changement de rôle révoque les sessions du compte.
+- Migration `20261030000013` : ajoute `super_admin` à l'enum, promeut ADM-0010, supprime la colonne `cree_par` de la migration `…012` (règle abandonnée au profit du rôle).
+
+### Suppression « tout ou rien » entre la base et Vercel Blob
+
+Supprimer un cours ou un sujet, ou le remplacer, se fait dans une transaction SQL : les fichiers Blob orphelins sont supprimés avant le commit. Si Blob échoue, la transaction est annulée et l'API répond `502` : rien n'est supprimé.
+
+- Un fichier partagé (cours de tronc commun) est conservé tant qu'une autre ligne le référence (`fichierEncoreUtilise`).
+- `DELETE /cours/:id/documents/:documentId` retire un seul fichier d'un cours, avec la même règle. Un cours garde au moins un fichier.
+- Code : `deleteStoredFilesStrict` et `StockageError` (`src/middlewares/upload.js`), `supprimerFichiersOrphelins` (`src/utils/fichiersPartages.js`).
+
+### Supports de révision séparés des cours
+
+Colonne `cours.categorie` (`cours` ou `support`, migration `20261030000015`). Avant, un support était un cours dont le titre commençait par « 100 ».
+
+- `GET /cours` renvoie les cours par défaut. `?categorie=support` renvoie les supports, `?categorie=tous` les deux.
+- Les supports sont absents de `GET /search/documents`.
+- Accès : connexion obligatoire (`401` sinon) ; un étudiant ne voit et ne télécharge que les supports de **sa filière et de son niveau** (`403` sinon) ; enseignants et admins : tout. Règle dans `src/utils/supports.js`, appliquée à la liste, au détail et aux deux routes de téléchargement.
+- Compatibilité : un ancien client qui envoie encore le préfixe « 100 » sans `categorie` crée un support, préfixe retiré.
+- `GET /stats/a-traiter` sépare `cours_en_attente`, `supports_en_attente`, `sujets_en_attente` et `demandes_nouvelles`.
+
+SQL de production, à lancer dans cet ordre, une commande par exécution :
+
+```sql
+ALTER TABLE cours ADD COLUMN IF NOT EXISTS categorie VARCHAR(20) NOT NULL DEFAULT 'cours';
+ALTER TABLE cours DROP CONSTRAINT IF EXISTS cours_categorie_check;
+ALTER TABLE cours ADD CONSTRAINT cours_categorie_check CHECK (categorie IN ('cours','support'));
+CREATE INDEX IF NOT EXISTS cours_categorie ON cours (categorie);
+-- lecture seule : lignes qui vont être converties
+SELECT id, titre FROM cours WHERE titre ~* '^\s*100\s+';
+-- conversion (fais une sauvegarde avant)
+UPDATE cours SET categorie = 'support', titre = regexp_replace(titre, '^\s*100\s+', '') WHERE titre ~* '^\s*100\s+';
+SELECT categorie, count(*) FROM cours GROUP BY categorie;
+```
+
+### Demandes de cours et vue admin
+
+Nouveau type `cours_demande` avec les champs `nom_etudiant` et `nom_cours` (migration `20261030000014` : valeur d'enum + deux colonnes). `GET /demandes` renvoie l'auteur avec son niveau et sa filière, et `traitePar`. `GET /demandes/compteurs[?type=]` donne le nombre de demandes par statut.
+
+### Statistiques d'administration
+
+- `GET /stats/a-traiter` : compteurs de la file de validation (badge du menu admin, relevé toutes les 60 s).
+- `GET /stats/appareils` : `total` (appareils distincts depuis le début) et `actifs` (sessions non révoquées et non expirées), comptés par `sessions.famille_id`. Estimation : une reconnexion sur le même téléphone compte comme un nouvel appareil tant que l'application n'envoie pas d'identifiant d'appareil stable.
+
+### Audit des doublons Blob
+
+`npm run blob:doublons` (lecture seule) : liste les fichiers identiques (SHA-256) entre `cours`, `cours_documents` et `sujets`, avec un rapport CSV (`--out`, `--concurrence`). Il ne supprime rien. La phase de nettoyage (garder un fichier par groupe, repointer les lignes, supprimer les copies en tout ou rien) et la réorganisation des chemins par école, filière, niveau, semestre et UE restent à écrire, une fois le rapport lu et une sauvegarde faite.
+
+### Correctif
+
+`GET /cours` répondait `500 column "ue.filiere_id" does not exist` pour tout compte étudiant : `filiere_id` manquait dans les attributs de l'UE. Corrigé.
+
+### Reste à faire
+
+- Application Android : écran des supports (`GET /cours?categorie=support`), gestion du `401` quand l'utilisateur n'est pas connecté.
+- Envoyer un identifiant d'appareil stable pour des chiffres exacts d'appareils.
+- Nettoyage des doublons Blob et réorganisation des chemins (voir plus haut).
+- Idées admin déjà évoquées : supports publiés sans validation (décision à prendre).
