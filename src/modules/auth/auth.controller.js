@@ -241,5 +241,18 @@ const changePassword = async (req, res, next) => {
   }
 };
 
-module.exports = { login, refresh, logout, me, changePassword, listerSessions, revoquerSession };
+// PATCH /auth/me/notifications : active ou coupe les mails de publication (cours, supports)
+const changerNotifications = async (req, res, next) => {
+  try {
+    const actif = req.body.notificationsEmail ?? req.body.notifications_email;
+    if (typeof actif !== 'boolean') return error(res, 'notificationsEmail doit être true ou false.', 400);
+    await Utilisateur.update({ notificationsEmail: actif }, { where: { id: req.user.id } });
+    return success(res, { notificationsEmail: actif },
+      actif ? 'Notifications par mail activées.' : 'Notifications par mail désactivées.');
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { login, refresh, logout, me, changePassword, listerSessions, revoquerSession, changerNotifications };
 

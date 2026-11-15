@@ -360,3 +360,33 @@ Nouveau type `cours_demande` avec les champs `nom_etudiant` et `nom_cours` (migr
 - Envoyer un identifiant d'appareil stable pour des chiffres exacts d'appareils.
 - Nettoyage des doublons Blob et réorganisation des chemins (voir plus haut).
 - Idées admin déjà évoquées : supports publiés sans validation (décision à prendre).
+
+### Notifications par mail (publication d'un cours ou d'un support)
+
+Quand un cours ou un support passe à « publié », les étudiants concernés reçoivent un mail : étudiants actifs, avec une adresse, de la filière et du niveau de l'UE, qui n'ont pas coupé les notifications.
+
+- Déclencheurs : création par un admin (publication immédiate) et `PATCH /cours/:id/statut` avec `publie` (validation d'un dépôt d'enseignant). Un cours en attente ne notifie personne.
+- Un seul mail par contenu : `cours.notifie_le` est renseigné avant l'envoi, donc archiver puis republier ne renvoie rien. Les contenus déjà publiés lors de la migration sont marqués comme notifiés.
+- Tronc commun : les copies dans plusieurs UE donnent un seul mail par étudiant.
+- Envoi par lots de 40 en copie cachée (`MAIL_BATCH_SIZE`). Un lot en échec est journalisé et n'arrête ni les suivants ni la publication. Sur Vercel, l'envoi continue après la réponse (`waitUntil`).
+- Désabonnement : `PATCH /auth/me/notifications` avec `{ "notificationsEmail": false }` ; la valeur est renvoyée par `GET /auth/me`. Il reste à ajouter l'interrupteur dans l'application Android.
+- Configuration (variables d'environnement Vercel). Sans `SMTP_HOST` et `MAIL_FROM`, aucun mail n'est envoyé et l'API fonctionne normalement :
+
+| Variable | Rôle |
+|---|---|
+| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_SECURE` (`true` pour 465) | Serveur SMTP |
+| `SMTP_USER`, `SMTP_PASS` | Identifiants |
+| `MAIL_FROM` | Expéditeur, par exemple `Campus Edu <noreply@exemple.com>` |
+| `MAIL_BATCH_SIZE` | Destinataires par envoi (40 par défaut) |
+
+SQL de production (une commande par exécution dans l'éditeur Vercel) :
+
+```sql
+ALTER TABLE utilisateurs ADD COLUMN notifications_email boolean NOT NULL DEFAULT true;
+```
+```sql
+ALTER TABLE cours ADD COLUMN notifie_le timestamptz;
+```
+```sql
+UPDATE cours SET notifie_le = now() WHERE statut = 'publie';
+```

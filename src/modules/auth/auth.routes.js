@@ -23,6 +23,7 @@ router.post('/logout',           verifyToken, controller.logout);
 router.get('/sessions',           verifyToken, controller.listerSessions);
 router.delete('/sessions/:id',    verifyToken, param('id').isUUID().withMessage('Identifiant de session invalide'), validate, controller.revoquerSession);
 router.get('/me',                verifyToken, controller.me);
+router.patch('/me/notifications', verifyToken, controller.changerNotifications);
 router.put('/change-password',   verifyToken, controller.changePassword);
 
 module.exports = router;

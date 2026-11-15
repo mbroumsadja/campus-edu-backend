@@ -110,6 +110,13 @@ const Utilisateur = sequelize.define('Utilisateur', {
   derniereConnexion: {
     type: DataTypes.DATE,
   },
+  notificationsEmail: {
+    type:         DataTypes.BOOLEAN,
+    allowNull:    false,
+    defaultValue: true,
+    field:        'notifications_email',
+    comment:      'Reçoit un mail à la publication d\'un cours ou d\'un support de sa filière et de son niveau',
+  },
 }, {
   tableName: 'utilisateurs',
   // CE-13 : le hash et le refresh token ne sortent jamais par défaut.
@@ -205,6 +212,11 @@ const Cours = sequelize.define('Cours', {
   statut: {
     type:         DataTypes.ENUM('en_attente', 'publie', 'archive'),
     defaultValue: 'en_attente',
+  },
+  notifieLe: {
+    type:      DataTypes.DATE,
+    field:     'notifie_le',
+    comment:   'Date d\'envoi des mails de publication : un contenu n\'est notifié qu\'une fois',
   },
   categorie: {
     type:         DataTypes.STRING(20),
