@@ -57,6 +57,138 @@ Cette API qui expose les ressources d'une plateforme d'archivage pour gérer :
 
 ## Endpoints
 
+La référence à jour de toutes les routes (tableau ci-dessous, généré) vient du contrat OpenAPI ; la documentation interactive est sur `/api/v1/docs`. Les sections suivantes détaillent les règles métier des groupes principaux.
+
+### Référence complète des endpoints
+
+<!-- ENDPOINTS:DEBUT -->
+Généré depuis `src/docs/openapi.js` (62 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+
+#### Auth
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | non | Connexion (10 essais / 15 min par IP + matricule) |
+| POST | `/api/v1/auth/refresh` | non | Renouveler les jetons |
+| POST | `/api/v1/auth/logout` | oui | Déconnexion de cet appareil (ou de tous) |
+| GET | `/api/v1/auth/sessions` | oui | Appareils connectés |
+| DELETE | `/api/v1/auth/sessions/{id}` | oui | Déconnecter un appareil |
+| GET | `/api/v1/auth/me` | oui | Profil de l'utilisateur connecté |
+| PATCH | `/api/v1/auth/me/notifications` | oui | Activer ou couper les mails de publication (cours, supports) |
+| PUT | `/api/v1/auth/change-password` | oui | Changer son mot de passe |
+
+#### Utilisateurs
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/users` | oui | Lister les utilisateurs (admin) |
+| POST | `/api/v1/users` | oui | Créer un utilisateur (admin) |
+| GET | `/api/v1/users/{id}` | oui | Détail (admin) |
+| PUT | `/api/v1/users/{id}` | oui | Modifier (admin) |
+| DELETE | `/api/v1/users/{id}` | oui | Supprimer (admin) |
+| PATCH | `/api/v1/users/{id}/statut` | oui | Changer le statut (admin) |
+| PATCH | `/api/v1/users/{id}/role` | oui | Changer le rôle (admin : étudiant/enseignant ; super_admin : tous) |
+
+#### Cours
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/cours` | oui | Lister les cours ou les supports de révision (?categorie=cours\|support\|tous) |
+| POST | `/api/v1/cours` | oui | Déposer un cours (enseignant, admin) |
+| GET | `/api/v1/cours/{id}` | non | Détail d'un cours (support de révision : connexion requise, filière et niveau de l'étudiant) |
+| PUT | `/api/v1/cours/{id}` | oui | Modifier un cours (propriétaire ou admin) |
+| DELETE | `/api/v1/cours/{id}` | oui | Supprimer un cours (propriétaire ou admin) |
+| PATCH | `/api/v1/cours/{id}/statut` | oui | Changer le statut (admin) |
+| DELETE | `/api/v1/cours/{id}/documents/{documentId}` | oui | Retirer un fichier d'un cours (tout ou rien avec le stockage) |
+| GET | `/api/v1/cours/{coursId}/documents/{documentId}/telecharger` | non | Télécharger un document d'un cours (déprécié) |
+
+#### Sujets
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/sujets` | oui | Lister les sujets publiés |
+| POST | `/api/v1/sujets` | oui | Déposer un sujet (enseignant, admin) — un fichier déjà présent (SHA-256) est refusé |
+| GET | `/api/v1/sujets/{id}` | oui | Détail d'un sujet |
+| PUT | `/api/v1/sujets/{id}` | oui | Modifier un sujet (propriétaire ou admin) |
+| DELETE | `/api/v1/sujets/{id}` | oui | Supprimer un sujet (propriétaire ou admin) |
+| PATCH | `/api/v1/sujets/{id}/statut` | oui | Changer le statut (admin) |
+| GET | `/api/v1/sujets/{id}/telecharger` | oui | Télécharger un sujet ou son corrigé (déprécié) |
+
+#### Filières
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/filieres` | non | Lister les filières |
+| POST | `/api/v1/filieres` | oui | Créer une filière (admin) |
+| GET | `/api/v1/filieres/{id}` | non | Détail |
+| PUT | `/api/v1/filieres/{id}` | oui | Modifier (admin) |
+| DELETE | `/api/v1/filieres/{id}` | oui | Désactiver (admin) |
+| GET | `/api/v1/filieres/{id}/ues` | non | UE d'une filière |
+| POST | `/api/v1/filieres/{id}/ues` | oui | Créer une UE (admin) |
+| PUT | `/api/v1/filieres/{id}/ues/{ueId}` | oui | Modifier une UE (admin) |
+| DELETE | `/api/v1/filieres/{id}/ues/{ueId}` | oui | Désactiver une UE (admin) |
+
+#### Écoles
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/ecoles` | non | Lister les écoles |
+| POST | `/api/v1/ecoles` | oui | Créer une école (admin) |
+| GET | `/api/v1/ecoles/{id}` | non | Détail |
+| PUT | `/api/v1/ecoles/{id}` | oui | Modifier (admin) |
+| DELETE | `/api/v1/ecoles/{id}` | oui | Supprimer (admin) — refusé tant qu'elle a des filières |
+
+#### Recherche
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/search/documents` | non | Rechercher des sujets et des cours (sans accents ni casse) — sujets d'abord, année académique décroissante |
+| GET | `/api/v1/search/documents/telecharger` | non | Télécharger un document (route unique, 30/h pour un anonyme ; support de révision : connexion requise) |
+
+#### Upload
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| POST | `/api/v1/upload/client-token` | oui | Jeton d'upload direct vers Vercel Blob (enseignant, admin) |
+| POST | `/api/v1/upload/verifier-doublon` | oui | Vérifier si un fichier existe déjà (empreinte SHA-256), avant l'upload |
+
+#### Demandes
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/demandes` | oui | Consulter les demandes (admin) |
+| POST | `/api/v1/demandes` | non | Demander un sujet manquant ou signaler un sujet (public, 5 / heure / IP) |
+| GET | `/api/v1/demandes/compteurs` | oui | Nombre de demandes par statut (admin) |
+| PATCH | `/api/v1/demandes/{id}/statut` | oui | Changer le statut d'une demande (admin) |
+
+#### Notifications
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/notifications/etat` | oui | État du service de mails : SMTP, interrupteur, abonnés (admin) |
+| GET | `/api/v1/notifications/historique` | oui | Historique des envois de mails (admin) |
+| PATCH | `/api/v1/notifications/reglage` | oui | Suspendre ou réactiver les mails de publication (admin) |
+| POST | `/api/v1/notifications/test` | oui | Envoyer un mail de test (admin) |
+| POST | `/api/v1/notifications/renvoyer/{coursId}` | oui | Renvoyer le mail d'un contenu publié (admin) |
+
+#### Statistiques
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/stats/a-traiter` | oui | Compteurs de contenus à valider : cours, supports, sujets, demandes (admin) |
+| GET | `/api/v1/stats/appareils` | oui | Nombre d'appareils utilisant l'application : total et actifs (connectés actuellement) (admin) |
+| GET | `/api/v1/stats` | oui | Tableau de bord : téléchargements par jour, documents les plus téléchargés, recherches sans résultat (admin) |
+
+#### Configuration
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/config` | non | Configuration publique pour l'app mobile |
+| GET | `/api/v1/ping` | non | Test de disponibilité |
+
+<!-- ENDPOINTS:FIN -->
+
+
 ### Authentification `/api/auth`
 
 - `POST /api/auth/login`
@@ -70,7 +202,10 @@ Cette API qui expose les ressources d'une plateforme d'archivage pour gérer :
   - invalide le refresh token stocké en base
 - `GET /api/auth/me`
   - protégé
-  - renvoie le profil de l'utilisateur connecté
+  - renvoie le profil de l'utilisateur connecté, dont `notificationsEmail`
+- `PATCH /api/auth/me/notifications`
+  - protégé
+  - corps JSON : `{ "notificationsEmail": true | false }` (mails de publication)
 - `PUT /api/auth/change-password`
   - protégé
   - corps JSON : `{ "ancienPassword": "...", "nouveauPassword": "..." }`
@@ -124,8 +259,9 @@ Cette API qui expose les ressources d'une plateforme d'archivage pour gérer :
  
 - `GET /api/cours`
   - accès : authentifié
-  - query params : `ue_id`, `type`, `annee`, `search`, `page`, `limit`
+  - query params : `ue_id`, `type`, `annee`, `search`, `categorie` (`cours` par défaut, `support`, `tous`), `page`, `limit`
   - les étudiants voient uniquement les cours de leur filière et niveau
+  - `categorie=support` : supports de révision, connexion obligatoire, limités à la filière et au niveau de l'étudiant
 - `GET /api/cours/:id`
   - accès : authentifié
   - renvoie le cours si publié ou si l'utilisateur a le droit de le voir
@@ -136,8 +272,9 @@ Cette API qui expose les ressources d'une plateforme d'archivage pour gérer :
 - `POST /api/cours`
   - accès : `enseignant`, `admin`
   - upload multipart form-data avec champ `fichier`
-  - champs : `titre`, `ue_id`, `type?`, `description?`, `anneAcademique?`
+  - champs : `titre`, `ue_id`, `type?`, `description?`, `anneAcademique?`, `categorie?` (`cours` ou `support`)
   - le statut est `publie` si admin, sinon `en_attente`
+  - une publication (création par un admin ou passage à `publie`) envoie un mail aux étudiants concernés (voir « Notifications par mail »)
 - `PATCH /api/cours/:id/statut`
   - accès : `admin`
   - corps JSON : `{ statut: "publie" | "archive" | "en_attente" }`

@@ -305,8 +305,8 @@ const spec = {
     },
     '/cours/{id}': {
       parameters: [idParam],
-      get: { tags: ['Cours'], summary: 'Détail d\'un cours',
-        responses: { 200: ok('Cours', envelope(ref('Cours'))), ...pick(404) } },
+      get: { tags: ['Cours'], summary: 'Détail d\'un cours (support de révision : connexion requise, filière et niveau de l\'étudiant)',
+        responses: { 200: ok('Cours', envelope(ref('Cours'))), ...pick(401, 403, 404) } },
       put: { tags: ['Cours'], summary: 'Modifier un cours (propriétaire ou admin)', security: secured,
         requestBody: jsonBody(ref('CoursCreation'), false),
         responses: { 200: ok('Modifié', envelope(ref('Cours'))), 400: err('Données invalides'), ...pick(401, 403, 404) } },
@@ -330,7 +330,7 @@ const spec = {
         description: 'Remplacé par `GET /search/documents/telecharger?type=cours&id=…&document_id=…`. Les réponses portent `Deprecation: true` et un `Link rel="successor-version"`.',
         responses: { 302: { description: 'Redirection vers le fichier sur le CDN Vercel Blob (le client suit la redirection). Aucun octet ne transite par l\'API.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } },
           200: { description: 'Fichier (uniquement si DOWNLOAD_MODE=proxy)', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
-          ...pick(404, 429) } } },
+          ...pick(401, 403, 404, 429) } } },
 
     '/sujets': {
       get: { tags: ['Sujets'], summary: 'Lister les sujets publiés', security: secured,
@@ -426,7 +426,7 @@ const spec = {
         nombre_resultats: { type: 'integer', description: 'Total, toutes pages confondues.' },
         pagination: ref('Pagination') } })),
         400: err('Aucun terme ni filtre') } } },
-    '/search/documents/telecharger': { get: { tags: ['Recherche'], summary: 'Télécharger un document (route unique, 30/h pour un anonyme)',
+    '/search/documents/telecharger': { get: { tags: ['Recherche'], summary: 'Télécharger un document (route unique, 30/h pour un anonyme ; support de révision : connexion requise)',
       description: 'Seule route de téléchargement recommandée : sujets, corrigés et documents de cours. Répond 302 vers le CDN.',
       parameters: [
         { name: 'type', in: 'query', required: true, schema: { type: 'string', enum: ['cours', 'sujet'] } },
@@ -435,7 +435,7 @@ const spec = {
         { name: 'corrige', in: 'query', schema: { type: 'boolean' } }],
       responses: { 302: { description: 'Redirection vers le fichier sur le CDN Vercel Blob (le client suit la redirection). Aucun octet ne transite par l\'API.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } },
           200: { description: 'Fichier (uniquement si DOWNLOAD_MODE=proxy)', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
-        400: err('Paramètres invalides'), ...pick(404, 429) } } },
+        400: err('Paramètres invalides'), ...pick(401, 403, 404, 429) } } },
 
     '/upload/client-token': { post: { tags: ['Upload'], summary: 'Jeton d\'upload direct vers Vercel Blob (enseignant, admin)', security: secured,
       requestBody: jsonBody({ type: 'object', description: 'Corps envoyé par le SDK @vercel/blob/client.' }),

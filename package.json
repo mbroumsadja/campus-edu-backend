@@ -17,7 +17,9 @@
     "db:audit": "node scripts/audit-orphelins.js",
     "blob:doublons": "node scripts/blob-doublons.js",
     "db:purge-ip": "node scripts/purge-ip.js",
-    "db:backfill-sujets": "node scripts/backfill-sujets-meta.js"
+    "db:backfill-sujets": "node scripts/backfill-sujets-meta.js",
+    "doc:endpoints": "node scripts/generer-doc-endpoints.js",
+    "doc:endpoints:check": "node scripts/generer-doc-endpoints.js --check"
   },
   "dependencies": {
     "@vercel/blob": "^2.7.0",
