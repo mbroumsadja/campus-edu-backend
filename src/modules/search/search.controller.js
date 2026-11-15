@@ -2,6 +2,7 @@
 const path = require('path');
 const { bump } = require('../../utils/audit');
 const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide } = require('../../utils/stats');
+const { refuserAccesSupport } = require('../../utils/supports');
 const { Cours, Sujet, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
 const { Op, fn, col, where: whereFn } = require('sequelize');
 const { success, error } = require('../../utils/apiResponse');
@@ -332,11 +333,12 @@ const telechargerDocument = async (req, res, next) => {
       const { document_id } = req.query;
 
       const cours = await Cours.findByPk(documentId, {
-        attributes: ['id', 'titre', 'statut', 'categorie'],
+        attributes: ['id', 'titre', 'statut', 'categorie', 'ue_id'],
       });
       if (!cours || cours.statut !== 'publie') return error(res, 'Cours non disponible.', 404);
-      // Un support de révision n'est téléchargeable que par un utilisateur connecté
-      if (cours.categorie === 'support' && !req.user) return error(res, 'Connexion requise pour télécharger un support de révision.', 401);
+      // Support de révision : connexion obligatoire, étudiant limité à sa filière et son niveau
+      const refus = await refuserAccesSupport(req.user, cours);
+      if (refus) return error(res, refus.message, refus.status);
 
       let doc;
       if (document_id) {

@@ -28,6 +28,8 @@ const lireUeIds = (valeur) => {
 //  Accessible aux étudiants : filtrés automatiquement par filière + niveau
 //  Query params: ue_id, type, annee, page, limit, search
 // ──────────────────────────────────────────────────────────────────
+const { refuserAccesSupport } = require('../../utils/supports');
+
 const listerCours = async (req, res, next) => {
   try {
     const { ue_id, type, annee, search, statut, categorie, page = 1, limit = 20 } = req.query;
@@ -49,7 +51,8 @@ const listerCours = async (req, res, next) => {
     const includeUE = {
       model: UE,
       as: 'ue',
-      attributes: ['id', 'code', 'intitule', 'niveau', 'semestre'],
+      // filiere_id est requis par la jointure sur Filiere et par le filtre étudiant (sous-requête avec limit)
+      attributes: ['id', 'code', 'intitule', 'niveau', 'semestre', 'filiere_id'],
       include: [{
         model: Filiere,
         as: 'filiere',
@@ -110,6 +113,8 @@ const getCours = async (req, res, next) => {
     if (cours.statut !== 'publie' && req.user.role === 'etudiant') {
       return error(res, 'Ce cours n\'est pas disponible.', 403);
     }
+    const refus = await refuserAccesSupport(req.user, cours);
+    if (refus) return error(res, refus.message, refus.status);
 
     // Incrémenter le compteur de vues
     await bump(cours, 'vues');
@@ -454,10 +459,11 @@ const telechargerDocument = async (req, res, next) => {
   try {
     const { coursId, documentId } = req.params;
 
-    const cours = await Cours.findByPk(coursId, { attributes: ['id', 'statut', 'categorie'] });
+    const cours = await Cours.findByPk(coursId, { attributes: ['id', 'statut', 'categorie', 'ue_id'] });
     if (!cours) return error(res, 'Cours introuvable.', 404);
-    // Un support de révision n'est téléchargeable que par un utilisateur connecté
-    if (cours.categorie === 'support' && !req.user) return error(res, 'Connexion requise pour télécharger un support de révision.', 401);
+    // Support de révision : connexion obligatoire, étudiant limité à sa filière et son niveau
+    const refus = await refuserAccesSupport(req.user, cours);
+    if (refus) return error(res, refus.message, refus.status);
     if (cours.statut !== 'publie' && !estAdmin(req.user)) return error(res, 'Cours non disponible.', 403);
 
     const document = await CoursDocument.findOne({ where: { id: documentId, cours_id: coursId } });

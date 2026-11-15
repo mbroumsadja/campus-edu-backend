@@ -271,9 +271,15 @@ const spec = {
       patch: { tags: ['Utilisateurs'], summary: 'Changer le statut (admin)', security: secured,
         requestBody: jsonBody({ type: 'object', properties: { statut: { type: 'string', enum: ['actif', 'en_attente', 'suspendu'] } } }),
         responses: { 200: ok('Mis à jour', envelope(ref('Utilisateur'))), ...pick(401, 403, 404) } } },
+    '/users/{id}/role': { parameters: [idParam],
+      patch: { tags: ['Utilisateurs'], summary: 'Changer le rôle (admin : étudiant/enseignant ; super_admin : tous)', security: secured,
+        requestBody: jsonBody({ type: 'object', properties: { role: { type: 'string', enum: ['etudiant', 'enseignant', 'admin', 'super_admin'] } } }),
+        responses: { 200: ok('Mis à jour', envelope(ref('Utilisateur'))), 400: err('Rôle invalide ou changement interdit'), ...pick(401, 403, 404) } } },
 
     '/cours': {
-      get: { tags: ['Cours'], summary: 'Lister les cours', security: secured, parameters: pageParams,
+      get: { tags: ['Cours'], summary: 'Lister les cours ou les supports de révision (?categorie=cours|support|tous)', security: secured,
+        parameters: [...pageParams, { name: 'categorie', in: 'query', schema: { type: 'string', enum: ['cours', 'support', 'tous'], default: 'cours' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } }],
         responses: { 200: ok('Liste', paginatedOf(ref('Cours'))), ...pick(401) } },
       post: { tags: ['Cours'], summary: 'Déposer un cours (enseignant, admin)', security: secured,
         requestBody: jsonBody(ref('CoursCreation')),
@@ -294,6 +300,12 @@ const spec = {
       patch: { tags: ['Cours'], summary: 'Changer le statut (admin)', security: secured,
         requestBody: jsonBody({ type: 'object', properties: { statut: { type: 'string', enum: ['publie', 'archive', 'en_attente'] } } }),
         responses: { 200: ok('Mis à jour', envelope(ref('Cours'))), ...pick(401, 403, 404) } } },
+    '/cours/{id}/documents/{documentId}': {
+      parameters: [idParam, { name: 'documentId', in: 'path', required: true, schema: { type: 'integer' } }],
+      delete: { tags: ['Cours'], summary: 'Retirer un fichier d\'un cours (tout ou rien avec le stockage)', security: secured,
+        responses: { 200: ok('Fichier supprimé', envelope({ type: 'object' })), 400: err('Un cours doit garder au moins un fichier'),
+          ...pick(401, 403, 404), 502: err('Stockage indisponible : rien n\'a été supprimé') } },
+    },
     '/cours/{coursId}/documents/{documentId}/telecharger': {
       parameters: [{ name: 'coursId', in: 'path', required: true, schema: { type: 'integer' } },
         { name: 'documentId', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -412,6 +424,10 @@ const spec = {
       requestBody: jsonBody({ type: 'object', description: 'Corps envoyé par le SDK @vercel/blob/client.' }),
       responses: { 200: ok('Jeton', { type: 'object' }), 400: err('Refusé'), ...pick(401, 403) } } },
 
+    '/stats/a-traiter': { get: { tags: ['Statistiques'], summary: 'Compteurs de contenus à valider : cours, supports, sujets, demandes (admin)', security: secured,
+      responses: { 200: ok('Compteurs', envelope({ type: 'object', properties: { cours_en_attente: { type: 'integer' }, supports_en_attente: { type: 'integer' }, sujets_en_attente: { type: 'integer' }, demandes_nouvelles: { type: 'integer' } } })), ...pick(401, 403) } } },
+    '/stats/appareils': { get: { tags: ['Statistiques'], summary: 'Nombre d\'appareils utilisant l\'application : total et actifs (connectés actuellement) (admin)', security: secured,
+      responses: { 200: ok('Appareils', envelope({ type: 'object', properties: { total: { type: 'integer' }, actifs: { type: 'integer' } } })), ...pick(401, 403) } } },
     '/stats': { get: { tags: ['Statistiques'], summary: 'Tableau de bord : téléchargements par jour, documents les plus téléchargés, recherches sans résultat (admin)', security: secured,
       description: 'Alimenté par des compteurs quotidiens (une ligne par jour et par document), pas par une ligne par téléchargement. Période par défaut : 30 jours ; maximum 366 jours.',
       parameters: [
