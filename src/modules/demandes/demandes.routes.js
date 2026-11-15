@@ -38,6 +38,10 @@ router.get('/', verifyToken, authorize('admin'), [
   query('type').optional().isIn(['sujet_manquant', 'signalement', 'cours_demande']),
 ], validate, controller.listerDemandes);
 
+router.get('/compteurs', verifyToken, authorize('admin'), [
+  query('type').optional().isIn(['sujet_manquant', 'signalement', 'cours_demande']),
+], validate, controller.compteurs);
+
 router.patch('/:id/statut', verifyToken, authorize('admin'), [
   param('id').isInt({ min: 1 }),
   body('statut').isIn(['nouvelle', 'en_cours', 'traitee', 'rejetee']),

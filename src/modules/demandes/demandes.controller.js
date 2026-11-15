@@ -3,7 +3,7 @@
 // tailles maximales, détection de doublon (même auteur, même cible, 24 h), IP jamais stockée.
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { Demande, UE, Sujet, Utilisateur } = require('../../models');
+const { sequelize, Demande, UE, Sujet, Utilisateur, Filiere } = require('../../models');
 const { success, created, error, paginated } = require('../../utils/apiResponse');
 const { audit } = require('../../utils/audit');
 
@@ -68,12 +68,27 @@ const listerDemandes = async (req, res, next) => {
       include: [
         { model: UE, as: 'ue', attributes: ['id', 'code', 'intitule'] },
         { model: Sujet, as: 'sujet', attributes: ['id', 'titre'] },
-        { model: Utilisateur, as: 'auteur', attributes: ['id', 'matricule', 'nom', 'prenom'] },
+        { model: Utilisateur, as: 'auteur', attributes: ['id', 'matricule', 'nom', 'prenom', 'niveau'],
+          include: [{ model: Filiere, as: 'filiere', attributes: ['id', 'code', 'nom'] }] },
+        { model: Utilisateur, as: 'traitePar', attributes: ['id', 'matricule', 'nom', 'prenom'] },
       ],
       order: [['created_at', 'DESC'], ['id', 'DESC']],
       limit: lim, offset: (pg - 1) * lim,
     });
     return paginated(res, rows, count, pg, lim);
+  } catch (err) { next(err); }
+};
+
+// GET /demandes/compteurs — admin : nombre de demandes par statut (filtre facultatif ?type=)
+const compteurs = async (req, res, next) => {
+  try {
+    const where = req.query.type ? { type: req.query.type } : {};
+    const rows = await Demande.findAll({
+      where, attributes: ['statut', [sequelize.fn('COUNT', sequelize.col('id')), 'n']], group: ['statut'], raw: true,
+    });
+    const r = { nouvelle: 0, en_cours: 0, traitee: 0, rejetee: 0, total: 0 };
+    rows.forEach((x) => { r[x.statut] = parseInt(x.n, 10); r.total += parseInt(x.n, 10); });
+    return success(res, r);
   } catch (err) { next(err); }
 };
 
@@ -88,4 +103,4 @@ const changerStatut = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { creerDemande, listerDemandes, changerStatut };
+module.exports = { creerDemande, listerDemandes, compteurs, changerStatut };
