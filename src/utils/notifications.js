@@ -1,8 +1,15 @@
 // Notification par mail des étudiants concernés quand un cours ou un support est publié.
 const { Op } = require('sequelize');
-const { Cours, UE, Utilisateur } = require('../models');
+const { Cours, UE, Utilisateur, NotificationEnvoi, Parametre } = require('../models');
 const { envoyerEnLots } = require('./mailer');
 const logger = require('./logger');
+
+const CLE_ACTIVES = 'notifications_actives';
+
+// Interrupteur général (écran d'administration). Actif par défaut.
+const notificationsActives = async () => (await Parametre.findByPk(CLE_ACTIVES))?.valeur !== 'false';
+const definirNotificationsActives = (actives) =>
+  Parametre.upsert({ cle: CLE_ACTIVES, valeur: actives ? 'true' : 'false' });
 
 const echapper = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -34,24 +41,38 @@ const composerMessage = (contenus) => {
   return { sujet, texte, html };
 };
 
+const journaliser = (groupe, champs) => NotificationEnvoi.create({
+  cours_id: groupe[0].id,
+  titre: groupe[0].titre,
+  categorie: groupe[0].categorie,
+  ...champs,
+}).catch((err) => logger.error(`Historique de notification non enregistré : ${err.message}`));
+
 /**
  * `coursIds` : contenus qui viennent de passer à « publie » en une seule action.
- * Ne notifie jamais deux fois un même contenu (cours.notifie_le), et un étudiant reçoit un seul mail
- * même si le contenu est copié dans plusieurs UE.
+ * Ne notifie jamais deux fois un même contenu (cours.notifie_le), sauf avec { forcer: true }
+ * (bouton « Renvoyer » de l'administration). Un étudiant reçoit un seul mail même si le contenu
+ * est copié dans plusieurs UE. Chaque envoi est consigné dans notification_envois.
  * Ne lève jamais d'erreur : une panne de mail ne doit pas faire échouer la publication.
  */
-const notifierPublication = async (coursIds) => {
+const notifierPublication = async (coursIds, { forcer = false } = {}) => {
   try {
     const contenus = await Cours.findAll({
-      where: { id: coursIds, statut: 'publie', notifieLe: null },
+      where: { id: coursIds, statut: 'publie', ...(forcer ? {} : { notifieLe: null }) },
       include: [{ model: UE, as: 'ue', attributes: ['id', 'code', 'intitule', 'filiere_id', 'niveau'] }],
     });
     if (contenus.length === 0) return { envoyes: 0 };
 
+    // Interrupteur général coupé : on ne marque rien, le contenu reste à notifier
+    if (!(await notificationsActives())) {
+      await journaliser([contenus[0]], { statut: 'desactive', erreur: 'Notifications désactivées dans l\'administration' });
+      return { envoyes: 0, desactive: true };
+    }
+
     // Réserve les contenus avant l'envoi : deux validations simultanées ne les envoient pas deux fois.
     const [reserves] = await Cours.update(
       { notifieLe: new Date() },
-      { where: { id: contenus.map((c) => c.id), notifieLe: null } }
+      { where: { id: contenus.map((c) => c.id), ...(forcer ? {} : { notifieLe: null }) } }
     );
     if (reserves === 0) return { envoyes: 0 };
 
@@ -75,9 +96,17 @@ const notifierPublication = async (coursIds) => {
         raw: true,
       });
       const adresses = [...new Set(etudiants.map((e) => e.email.trim().toLowerCase()).filter(Boolean))];
-      if (adresses.length === 0) continue;
+      if (adresses.length === 0) {
+        await journaliser(groupe, { statut: 'aucun_destinataire' });
+        continue;
+      }
       const res = await envoyerEnLots(adresses, composerMessage(groupe));
       envoyes += res.envoyes;
+      await journaliser(groupe, {
+        destinataires: adresses.length, envoyes: res.envoyes, echecs: res.echecs,
+        statut: res.desactive ? 'desactive' : res.echecs === 0 ? 'envoye' : res.envoyes === 0 ? 'echec' : 'partiel',
+        erreur: res.desactive ? 'SMTP non configuré' : res.echecs ? `${res.echecs} destinataire(s) en échec, voir les logs` : null,
+      });
     }
     return { envoyes };
   } catch (err) {
@@ -100,4 +129,6 @@ const notifierEnArrierePlan = (coursIds) => {
   return travail;
 };
 
-module.exports = { notifierPublication, notifierEnArrierePlan, composerMessage };
+module.exports = {
+  notifierPublication, notifierEnArrierePlan, composerMessage, notificationsActives, definirNotificationsActives,
+};

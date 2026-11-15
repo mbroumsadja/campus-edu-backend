@@ -390,3 +390,20 @@ ALTER TABLE cours ADD COLUMN notifie_le timestamptz;
 ```sql
 UPDATE cours SET notifie_le = now() WHERE statut = 'publie';
 ```
+
+Administration (`/api/v1/notifications`, rôle admin) : `GET /etat` (SMTP configuré, interrupteur général, nombre d'abonnés, résultats récents), `GET /historique`, `PATCH /reglage` (`{ "actives": false }` suspend les mails ; les contenus publiés pendant la pause restent à notifier et peuvent être renvoyés), `POST /test` (`{ "email" }`), `POST /renvoyer/:coursId`. Chaque envoi est consigné dans `notification_envois` (destinataires, envoyés, échecs, statut).
+
+SQL supplémentaire pour l'administration (une commande par exécution) :
+
+```sql
+CREATE TABLE IF NOT EXISTS notification_envois (id serial PRIMARY KEY, cours_id integer, titre varchar(255) NOT NULL, categorie varchar(20) NOT NULL DEFAULT 'cours', destinataires integer NOT NULL DEFAULT 0, envoyes integer NOT NULL DEFAULT 0, echecs integer NOT NULL DEFAULT 0, statut varchar(20) NOT NULL, erreur text, created_at timestamptz NOT NULL DEFAULT now());
+```
+```sql
+CREATE INDEX IF NOT EXISTS notification_envois_created_at ON notification_envois (created_at);
+```
+```sql
+CREATE INDEX IF NOT EXISTS notification_envois_cours_id ON notification_envois (cours_id);
+```
+```sql
+CREATE TABLE IF NOT EXISTS parametres (cle varchar(60) PRIMARY KEY, valeur text NOT NULL);
+```

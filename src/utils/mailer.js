@@ -55,4 +55,13 @@ const envoyerEnLots = async (destinataires, { sujet, texte, html }) => {
   return { envoyes, echecs, desactive: false };
 };
 
-module.exports = { envoyerEnLots, actif, TAILLE_LOT };
+// Résumé de la configuration pour l'écran d'administration (jamais le mot de passe)
+const configuration = () => ({
+  configure: actif(),
+  hote: process.env.SMTP_HOST || null,
+  port: process.env.SMTP_HOST ? Number(process.env.SMTP_PORT || 587) : null,
+  expediteur: process.env.MAIL_FROM || null,
+  taille_lot: TAILLE_LOT,
+});
+
+module.exports = { envoyerEnLots, actif, configuration, TAILLE_LOT };

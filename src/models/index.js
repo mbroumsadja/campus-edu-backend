@@ -487,6 +487,30 @@ const Demande = sequelize.define('Demande', {
 
 
 // ══════════════════════════════════════════════════════════════════
+//  MODÈLE : Historique des envois de mails de publication + réglages
+// ══════════════════════════════════════════════════════════════════
+const NotificationEnvoi = sequelize.define('NotificationEnvoi', {
+  id:           { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  cours_id:     { type: DataTypes.INTEGER, allowNull: true },
+  titre:        { type: DataTypes.STRING(255), allowNull: false },
+  categorie:    { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'cours' },
+  destinataires:{ type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  envoyes:      { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  echecs:       { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  statut:       { type: DataTypes.STRING(20), allowNull: false, comment: 'envoye | partiel | echec | desactive | aucun_destinataire' },
+  erreur:       { type: DataTypes.TEXT },
+}, {
+  tableName: 'notification_envois',
+  updatedAt: false,
+  indexes: [{ fields: ['created_at'] }, { fields: ['cours_id'] }],
+});
+
+const Parametre = sequelize.define('Parametre', {
+  cle:    { type: DataTypes.STRING(60), primaryKey: true },
+  valeur: { type: DataTypes.TEXT, allowNull: false },
+}, { tableName: 'parametres', timestamps: false });
+
+// ══════════════════════════════════════════════════════════════════
 //  MODÈLE : Journal d'audit (sécurité)
 // ══════════════════════════════════════════════════════════════════
 const AuditLog = sequelize.define('AuditLog', {
@@ -583,4 +607,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre };

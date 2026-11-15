@@ -52,7 +52,7 @@ const spec = {
       '- Réponses : `{ success, message?, data }`; erreurs : `{ success: false, message, errors? }`.',
   },
   servers: [{ url: '/api/v1' }],
-  tags: ['Auth', 'Utilisateurs', 'Cours', 'Sujets', 'Filières', 'Écoles', 'Recherche', 'Upload', 'Demandes', 'Statistiques', 'Configuration']
+  tags: ['Auth', 'Utilisateurs', 'Cours', 'Sujets', 'Filières', 'Écoles', 'Recherche', 'Upload', 'Demandes', 'Notifications', 'Statistiques', 'Configuration']
     .map((name) => ({ name })),
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
@@ -251,6 +251,19 @@ const spec = {
     '/auth/me/notifications': { patch: { tags: ['Auth'], summary: 'Activer ou couper les mails de publication (cours, supports)', security: secured,
       requestBody: jsonBody({ type: 'object', required: ['notificationsEmail'], properties: { notificationsEmail: { type: 'boolean' } } }),
       responses: { 200: ok('Préférence enregistrée', envelope({ type: 'object', properties: { notificationsEmail: { type: 'boolean' } } })), 400: err('Valeur invalide'), ...pick(401) } } },
+    '/notifications/etat': { get: { tags: ['Notifications'], summary: 'État du service de mails : SMTP, interrupteur, abonnés (admin)', security: secured,
+      responses: { 200: ok('État', envelope({ type: 'object' })), ...pick(401, 403) } } },
+    '/notifications/historique': { get: { tags: ['Notifications'], summary: 'Historique des envois de mails (admin)', security: secured, parameters: pageParams,
+      responses: { 200: ok('Historique', paginatedOf({ type: 'object' })), ...pick(401, 403) } } },
+    '/notifications/reglage': { patch: { tags: ['Notifications'], summary: 'Suspendre ou réactiver les mails de publication (admin)', security: secured,
+      requestBody: jsonBody({ type: 'object', required: ['actives'], properties: { actives: { type: 'boolean' } } }),
+      responses: { 200: ok('Enregistré', envelope({ type: 'object' })), 400: err('Valeur invalide'), ...pick(401, 403) } } },
+    '/notifications/test': { post: { tags: ['Notifications'], summary: 'Envoyer un mail de test (admin)', security: secured,
+      requestBody: jsonBody({ type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } }),
+      responses: { 200: ok('Envoyé', envelope({ type: 'object' })), 400: err('Adresse invalide'), 409: err('SMTP non configuré'), 502: err('Refus du serveur SMTP'), ...pick(401, 403) } } },
+    '/notifications/renvoyer/{coursId}': { post: { tags: ['Notifications'], summary: 'Renvoyer le mail d\'un contenu publié (admin)', security: secured,
+      parameters: [{ name: 'coursId', in: 'path', required: true, schema: { type: 'integer' } }],
+      responses: { 200: ok('Renvoyé', envelope({ type: 'object' })), 409: err('Non publié ou notifications suspendues'), ...pick(401, 403, 404) } } },
     '/auth/change-password': { put: { tags: ['Auth'], summary: 'Changer son mot de passe', security: secured,
       requestBody: jsonBody({ type: 'object', properties: { ancienPassword: { type: 'string' }, nouveauPassword: { type: 'string' } } }),
       responses: { 200: ok('Mis à jour', envelope({ type: 'object' })), 400: err('Données invalides'), ...pick(401) } } },
