@@ -107,4 +107,14 @@ const demandeLimiter = rateLimit({
   handler: tooMany('Trop de demandes envoyées. Réessayez plus tard.'),
 });
 
-module.exports = { globalLimiter, loginLimiter, downloadLimiter, demandeLimiter, UpstashStore };
+// ── Inscription publique : 5 / heure / IP ────────────────────────
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: parseInt(process.env.REGISTER_RATE_LIMIT_MAX, 10) || 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: buildStore('rl:register:'),
+  handler: tooMany('Trop de créations de compte depuis cette connexion. Réessayez plus tard.'),
+});
+
+module.exports = { globalLimiter, loginLimiter, downloadLimiter, demandeLimiter, registerLimiter, UpstashStore };

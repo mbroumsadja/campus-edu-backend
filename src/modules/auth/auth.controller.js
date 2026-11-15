@@ -3,7 +3,7 @@
 
 const bcrypt           = require('bcryptjs');
 const { Op }           = require('sequelize');
-const { Utilisateur, Session } = require('../../models');
+const { Utilisateur, Session, Filiere } = require('../../models');
 const sessions = require('./sessions');
 const { audit } = require('../../utils/audit');
 const { success, error }        = require('../../utils/apiResponse');
@@ -111,6 +111,74 @@ const login = async (req, res, next) => {
     }, 'Connexion réussie');
 
   } catch (err) {
+    next(err);
+  }
+};
+
+// ──────────────────────────────────────────────────────────────────
+//  POST /auth/register  — inscription publique (étudiant uniquement)
+//  INSCRIPTION_OUVERTE=false  : ferme les inscriptions
+//  INSCRIPTION_VALIDATION=true : le compte attend la validation d'un admin
+// ──────────────────────────────────────────────────────────────────
+const register = async (req, res, next) => {
+  try {
+    if (process.env.INSCRIPTION_OUVERTE === 'false') {
+      return error(res, 'Les inscriptions sont fermées pour le moment.', 403);
+    }
+    const { matricule, nom, prenom, email, filiere_id, niveau, password } = req.body;
+
+    // Les matricules réservés au personnel ne peuvent pas s'inscrire seuls
+    if (/^(ADM|ENS)/.test(matricule)) {
+      return error(res, 'Ce matricule n\'est pas valide pour une inscription étudiante.', 400);
+    }
+    const filiere = await Filiere.findByPk(filiere_id);
+    if (!filiere) return error(res, 'Filière introuvable.', 400);
+
+    if (await Utilisateur.findOne({ where: { matricule } })) {
+      return error(res, 'Un compte existe déjà avec ce matricule. Connectez-vous.', 409);
+    }
+    if (await Utilisateur.findOne({ where: { email } })) {
+      return error(res, 'Un compte existe déjà avec cette adresse e-mail.', 409);
+    }
+
+    const statut = process.env.INSCRIPTION_VALIDATION === 'true' ? 'en_attente' : 'actif';
+    const utilisateur = await Utilisateur.create({
+      matricule, nom, prenom, email,
+      role: 'etudiant',
+      niveau,
+      filiere_id,
+      statut,
+      password: await bcrypt.hash(password, 12),
+    });
+
+    await audit({
+      action: 'REGISTER',
+      utilisateur_id: utilisateur.id,
+      details: { matricule, statut },
+      ipAddress: req.ip,
+      userAgent: req.get('User-Agent'),
+    });
+
+    if (statut === 'en_attente') {
+      return success(res, { statut }, 'Compte créé. Il sera activé après validation par l\'administration.', 201);
+    }
+
+    const { accessToken, refreshToken } = await sessions.ouvrirSession(utilisateur, req);
+    await utilisateur.update({ derniereConnexion: new Date() });
+    return success(res, {
+      statut,
+      accessToken,
+      refreshToken,
+      utilisateur: {
+        id: utilisateur.id, matricule: utilisateur.matricule, nom: utilisateur.nom,
+        prenom: utilisateur.prenom, role: utilisateur.role, niveau: utilisateur.niveau,
+        filiere: { id: filiere.id, nom: filiere.nom, code: filiere.code },
+      },
+    }, 'Compte créé avec succès.', 201);
+  } catch (err) {
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return error(res, 'Un compte existe déjà avec ce matricule ou cet e-mail.', 409);
+    }
     next(err);
   }
 };
@@ -254,5 +322,5 @@ const changerNotifications = async (req, res, next) => {
   }
 };
 
-module.exports = { login, refresh, logout, me, changePassword, listerSessions, revoquerSession, changerNotifications };
+module.exports = { login, register, refresh, logout, me, changePassword, listerSessions, revoquerSession, changerNotifications };
 

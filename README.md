@@ -62,13 +62,14 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (62 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (63 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
 | POST | `/api/v1/auth/login` | non | Connexion (10 essais / 15 min par IP + matricule) |
+| POST | `/api/v1/auth/register` | non | Inscription publique d'un étudiant (5 / heure / IP) |
 | POST | `/api/v1/auth/refresh` | non | Renouveler les jetons |
 | POST | `/api/v1/auth/logout` | oui | Déconnexion de cet appareil (ou de tous) |
 | GET | `/api/v1/auth/sessions` | oui | Appareils connectés |
@@ -497,6 +498,19 @@ Nouveau type `cours_demande` avec les champs `nom_etudiant` et `nom_cours` (migr
 - Envoyer un identifiant d'appareil stable pour des chiffres exacts d'appareils.
 - Nettoyage des doublons Blob et réorganisation des chemins (voir plus haut).
 - Idées admin déjà évoquées : supports publiés sans validation (décision à prendre).
+
+### Inscription publique (page web)
+
+`POST /api/v1/auth/register` crée un compte étudiant (rôle forcé à `etudiant`) : matricule, nom, prénom, e-mail, `filiere_id`, niveau, mot de passe de 8 caractères minimum. Limite de 5 créations par heure et par IP. Les matricules `ADM` et `ENS` sont refusés.
+
+| Variable | Effet |
+|---|---|
+| `INSCRIPTION_OUVERTE=false` | ferme les inscriptions (403) |
+| `INSCRIPTION_VALIDATION=true` | le compte reste `en_attente` jusqu'à validation par un admin, sans jeton renvoyé |
+| `REGISTER_RATE_LIMIT_MAX` | remplace la limite de 5 par heure |
+| `CORS_ORIGINS` | origines autorisées en plus de `FRONTEND_URL` (la page `https://campus-edu-page.vercel.app` est déjà dans la liste) |
+
+Sans `INSCRIPTION_VALIDATION`, le compte est actif tout de suite : la filière et le niveau sont déclarés par l'étudiant et donnent accès aux supports correspondants.
 
 ### Notifications par mail (publication d'un cours ou d'un support)
 
