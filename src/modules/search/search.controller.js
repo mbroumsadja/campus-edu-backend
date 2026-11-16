@@ -3,6 +3,7 @@ const path = require('path');
 const { bump } = require('../../utils/audit');
 const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide } = require('../../utils/stats');
 const { refuserAccesSupport } = require('../../utils/supports');
+const { refuserSansForfait, repondreRefus, contexteAcces, evaluer, forfaitPour } = require('../../utils/acces');
 const { Cours, Sujet, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
 const { Op, fn, col, where: whereFn } = require('sequelize');
 const { success, error } = require('../../utils/apiResponse');
@@ -198,7 +199,7 @@ const rechercherDocuments = async (req, res, next) => {
         includeUE,
         { model: CoursDocument, as: 'fichiers' }
       ],
-      attributes: ['id', 'titre', 'type', 'anneAcademique', 'telechargemements'],
+      attributes: ['id', 'titre', 'type', 'categorie', 'anneAcademique', 'telechargemements', 'createdAt'],
       order: [['createdAt', 'DESC']],
       ...bornesCours,
     });
@@ -207,12 +208,17 @@ const rechercherDocuments = async (req, res, next) => {
       where: sujetWhere,
       include: [includeUE],
       attributes: ['id', 'titre', 'type', 'type_epreuve', 'session', 'annee', 'annee_academique',
-        'avecCorrige', 'taille_octets', 'nb_telechargements', 'telechargemements'],
+        'avecCorrige', 'taille_octets', 'nb_telechargements', 'telechargemements', 'createdAt'],
       order: [['annee', 'DESC'], ['id', 'DESC']],
       ...bornesSujets,
     });
 
     const documents = [];
+    const ctxAcces = await contexteAcces(req.user);
+    const accesDe = (type, categorie, creeLe) => {
+      const forfait = forfaitPour({ type, categorie });
+      return { forfait, acces: evaluer(ctxAcces, { code: forfait, creeLe }) };
+    };
     const downloadedCourseIds = new Set();
     if (req.user) {
       const downloadedRows = await Telechargement.findAll({
@@ -229,6 +235,7 @@ const rechercherDocuments = async (req, res, next) => {
 
       fichiers.forEach((doc, i) => {
         documents.push({
+          ...accesDe('cours', c.categorie, c.createdAt),
           id: doc.id,
           cours_id: c.id,
           type_contenu: 'cours',
@@ -257,6 +264,7 @@ const rechercherDocuments = async (req, res, next) => {
       if (s.ue && s.ue.filiere) {
         const anneeAcademique = s.annee_academique || (s.annee ? `${s.annee - 1}-${s.annee}` : null);
         documents.push({
+          ...accesDe('sujet', null, s.createdAt),
           id: s.id,
           type_contenu: 'sujet_examen',
           nom: s.titre,
@@ -342,12 +350,14 @@ const telechargerDocument = async (req, res, next) => {
       const { document_id } = req.query;
 
       const cours = await Cours.findByPk(documentId, {
-        attributes: ['id', 'titre', 'statut', 'categorie', 'ue_id'],
+        attributes: ['id', 'titre', 'statut', 'categorie', 'ue_id', 'createdAt'],
       });
       if (!cours || cours.statut !== 'publie') return error(res, 'Cours non disponible.', 404);
       // Support de révision : connexion obligatoire, étudiant limité à sa filière et son niveau
       const refus = await refuserAccesSupport(req.user, cours);
       if (refus) return error(res, refus.message, refus.status);
+      const sansForfait = await refuserSansForfait(req.user, { type: 'cours', categorie: cours.categorie, creeLe: cours.createdAt });
+      if (sansForfait) return repondreRefus(res, sansForfait);
 
       let doc;
       if (document_id) {
@@ -376,12 +386,14 @@ const telechargerDocument = async (req, res, next) => {
 
     if (type === 'sujet') {
       const sujet = await Sujet.findByPk(documentId, {
-        attributes: ['id', 'titre', 'cheminFichier', 'cheminCorrige', 'statut', 'avecCorrige'],
+        attributes: ['id', 'titre', 'cheminFichier', 'cheminCorrige', 'statut', 'avecCorrige', 'createdAt'],
       });
 
       if (!sujet || sujet.statut !== 'publie') {
         return error(res, 'Sujet non disponible.', 404);
       }
+      const sansForfait = await refuserSansForfait(req.user, { type: 'sujet', creeLe: sujet.createdAt });
+      if (sansForfait) return repondreRefus(res, sansForfait);
 
       const useCorrige = corrige === 'true';
       if (useCorrige) {

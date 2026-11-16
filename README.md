@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (63 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (71 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -171,6 +171,19 @@ Généré depuis `src/docs/openapi.js` (63 opérations). Les paramètres, corps 
 | PATCH | `/api/v1/notifications/reglage` | oui | Suspendre ou réactiver les mails de publication (admin) |
 | POST | `/api/v1/notifications/test` | oui | Envoyer un mail de test (admin) |
 | POST | `/api/v1/notifications/renvoyer/{coursId}` | oui | Renvoyer le mail d'un contenu publié (admin) |
+
+#### Forfaits
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/forfaits` | non | Tarifs, état des forfaits et forfaits possédés si connecté (public) |
+| GET | `/api/v1/forfaits/moi` | oui | Mes abonnements en cours |
+| GET | `/api/v1/forfaits/admin` | oui | Réglages, forfaits et chiffres (admin) |
+| PATCH | `/api/v1/forfaits/reglage` | oui | Activer les forfaits, période gratuite, instructions de paiement (admin) |
+| PATCH | `/api/v1/forfaits/{code}` | oui | Modifier le prix, la durée ou la visibilité d'un forfait (admin) |
+| GET | `/api/v1/forfaits/abonnements` | oui | Lister les abonnements (admin) |
+| POST | `/api/v1/forfaits/abonnements` | oui | Activer un forfait par matricule après vérification du paiement (admin) |
+| PATCH | `/api/v1/forfaits/abonnements/{id}/annuler` | oui | Annuler un abonnement (admin) |
 
 #### Statistiques
 
@@ -557,4 +570,34 @@ CREATE INDEX IF NOT EXISTS notification_envois_cours_id ON notification_envois (
 ```
 ```sql
 CREATE TABLE IF NOT EXISTS parametres (cle varchar(60) PRIMARY KEY, valeur text NOT NULL);
+```
+
+
+## Forfaits annuels
+
+Trois forfaits à durée d'un an : `cours` (500 FCFA), `sujets` (1000) et `supports` (2000). Les prix, durées et textes se règlent depuis l'administration.
+
+- Tant que le réglage `actifs` est faux, tout reste gratuit (état par défaut).
+- À l'activation, le contenu déjà publié reste gratuit jusqu'à `libre_jusqu_au` (défaut 2027-09-30). Le contenu publié après l'activation est payant tout de suite.
+- Enseignants et administrateurs ne paient pas.
+- Un téléchargement refusé renvoie `401` (`CONNEXION_REQUISE`) pour un visiteur ou `402` (`FORFAIT_REQUIS`) avec `data.forfait` (code, nom, prix, instructions de paiement).
+- Les résultats de recherche portent `forfait` et `acces` (`libre`, `autorise`, `forfait_requis`).
+- Activation manuelle : `POST /api/v1/forfaits/abonnements` avec le matricule, après vérification du paiement mobile. Un renouvellement s'ajoute à la fin de l'abonnement en cours.
+
+SQL de production (migration `20261116000018`), à lancer une commande par exécution. Les trois forfaits sont aussi créés automatiquement au premier appel si la table est vide.
+
+```sql
+CREATE TABLE forfaits (code VARCHAR(20) PRIMARY KEY, nom VARCHAR(80) NOT NULL, description TEXT, prix INTEGER NOT NULL, duree_jours INTEGER NOT NULL DEFAULT 365, actif BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+```
+
+```sql
+CREATE TABLE abonnements (id SERIAL PRIMARY KEY, utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE, forfait_code VARCHAR(20) NOT NULL REFERENCES forfaits(code), debut TIMESTAMPTZ NOT NULL, fin TIMESTAMPTZ NOT NULL, statut VARCHAR(10) NOT NULL DEFAULT 'actif', source VARCHAR(20) NOT NULL DEFAULT 'manuel', reference VARCHAR(100), montant INTEGER, accorde_par INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+```
+
+```sql
+CREATE INDEX abonnements_utilisateur_forfait_fin ON abonnements (utilisateur_id, forfait_code, fin);
+```
+
+```sql
+INSERT INTO forfaits (code, nom, description, prix) VALUES ('cours', 'Accès aux cours', 'Tous les cours de votre parcours pendant un an.', 500), ('sujets', 'Accès aux sujets d''examen', 'Sujets d''examen et corrigés pendant un an.', 1000), ('supports', 'Accès aux supports de révision', 'Supports de révision pendant un an.', 2000);
 ```

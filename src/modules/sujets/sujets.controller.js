@@ -6,6 +6,7 @@ const { bump } = require('../../utils/audit');
 const { compterTelechargement } = require('../../utils/stats');
 const { Op }      = require('sequelize');
 const { success, created, error, paginated } = require('../../utils/apiResponse');
+const { refuserSansForfait, repondreRefus } = require('../../utils/acces');
 const { downloadStoredFile } = require('../../middlewares/upload');
 const { supprimerFichiersOrphelins, repondreErreurStockage } = require('../../utils/fichiersPartages');
 const { isTrustedFileUrl } = require('../../utils/fileUrl');
@@ -90,6 +91,9 @@ const telechargerSujet = async (req, res, next) => {
   try {
     const sujet = await Sujet.findByPk(req.params.id);
     if (!sujet || (sujet.statut !== 'publie' && !estAdmin(req.user))) return error(res, 'Sujet non disponible.', 404);
+
+    const sansForfait = await refuserSansForfait(req.user, { type: 'sujet', creeLe: sujet.createdAt });
+    if (sansForfait) return repondreRefus(res, sansForfait);
 
     const avecCorrige = req.query.corrige === 'true';
 

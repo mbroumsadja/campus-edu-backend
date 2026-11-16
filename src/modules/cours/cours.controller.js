@@ -30,6 +30,7 @@ const lireUeIds = (valeur) => {
 //  Query params: ue_id, type, annee, page, limit, search
 // ──────────────────────────────────────────────────────────────────
 const { refuserAccesSupport } = require('../../utils/supports');
+const { refuserSansForfait, repondreRefus } = require('../../utils/acces');
 
 const listerCours = async (req, res, next) => {
   try {
@@ -464,12 +465,14 @@ const telechargerDocument = async (req, res, next) => {
   try {
     const { coursId, documentId } = req.params;
 
-    const cours = await Cours.findByPk(coursId, { attributes: ['id', 'statut', 'categorie', 'ue_id'] });
+    const cours = await Cours.findByPk(coursId, { attributes: ['id', 'statut', 'categorie', 'ue_id', 'createdAt'] });
     if (!cours) return error(res, 'Cours introuvable.', 404);
     // Support de révision : connexion obligatoire, étudiant limité à sa filière et son niveau
     const refus = await refuserAccesSupport(req.user, cours);
     if (refus) return error(res, refus.message, refus.status);
     if (cours.statut !== 'publie' && !estAdmin(req.user)) return error(res, 'Cours non disponible.', 403);
+    const sansForfait = await refuserSansForfait(req.user, { type: 'cours', categorie: cours.categorie, creeLe: cours.createdAt });
+    if (sansForfait) return repondreRefus(res, sansForfait);
 
     const document = await CoursDocument.findOne({ where: { id: documentId, cours_id: coursId } });
     if (!document) return error(res, 'Document introuvable.', 404);

@@ -15,6 +15,7 @@ router.use('/config',   require('../modules/config/config.routes'));
 router.use('/demandes',  require('../modules/demandes/demandes.routes'));
 router.use('/stats',     require('../modules/stats/stats.routes'));
 router.use('/notifications', require('../modules/notifications/notifications.routes'));
+router.use('/forfaits', require('../modules/forfaits/forfaits.routes'));
 
 router.get('/ping', (_req, res) => {
   res.json({ success: true, message: 'Backend Campus edu opérationnel 🚀' });

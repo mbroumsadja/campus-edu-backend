@@ -511,6 +511,36 @@ const Parametre = sequelize.define('Parametre', {
 }, { tableName: 'parametres', timestamps: false });
 
 // ══════════════════════════════════════════════════════════════════
+//  MODÈLES : Forfaits annuels et abonnements
+// ══════════════════════════════════════════════════════════════════
+const Forfait = sequelize.define('Forfait', {
+  code:        { type: DataTypes.STRING(20), primaryKey: true, comment: 'cours | sujets | supports' },
+  nom:         { type: DataTypes.STRING(80), allowNull: false },
+  description: { type: DataTypes.TEXT },
+  prix:        { type: DataTypes.INTEGER, allowNull: false, comment: 'FCFA' },
+  duree_jours: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 365 },
+  actif:       { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+}, { tableName: 'forfaits' });
+
+const Abonnement = sequelize.define('Abonnement', {
+  id:             { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  utilisateur_id: { type: DataTypes.INTEGER, allowNull: false },
+  forfait_code:   { type: DataTypes.STRING(20), allowNull: false },
+  debut:          { type: DataTypes.DATE, allowNull: false },
+  fin:            { type: DataTypes.DATE, allowNull: false },
+  statut:         { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'actif', comment: 'actif | annule' },
+  source:         { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'manuel', comment: 'manuel | paiement' },
+  reference:      { type: DataTypes.STRING(100), comment: 'Référence du paiement mobile' },
+  montant:        { type: DataTypes.INTEGER },
+  accorde_par:    { type: DataTypes.INTEGER },
+}, { tableName: 'abonnements', indexes: [{ fields: ['utilisateur_id', 'forfait_code', 'fin'] }] });
+
+Utilisateur.hasMany(Abonnement, { foreignKey: 'utilisateur_id', as: 'abonnements', onDelete: 'CASCADE' });
+Abonnement.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
+Abonnement.belongsTo(Utilisateur, { foreignKey: 'accorde_par', as: 'accordePar', onDelete: 'SET NULL' });
+Abonnement.belongsTo(Forfait, { foreignKey: 'forfait_code', as: 'forfait' });
+
+// ══════════════════════════════════════════════════════════════════
 //  MODÈLE : Journal d'audit (sécurité)
 // ══════════════════════════════════════════════════════════════════
 const AuditLog = sequelize.define('AuditLog', {
@@ -607,4 +637,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement };
