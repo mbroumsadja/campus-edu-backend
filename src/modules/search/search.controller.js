@@ -66,7 +66,10 @@ const rechercherDocuments = async (req, res, next) => {
       return error(res, 'Fournissez un terme de recherche ou au moins un filtre.', 400);
     }
     // Sans critère, on borne la lecture aux derniers documents publiés
-    const bornes = !searchTerm && !hasFilters ? { limit: 60 } : {};
+    // (cours : sans sous-requête, car la jointure des fichiers fausse le nom de colonne trié)
+    const bornes = !searchTerm && !hasFilters;
+    const bornesCours = bornes ? { limit: 150, subQuery: false } : {};
+    const bornesSujets = bornes ? { limit: 60 } : {};
 
     const ueWhere = {};
     const filiereWhere = {};
@@ -197,7 +200,7 @@ const rechercherDocuments = async (req, res, next) => {
       ],
       attributes: ['id', 'titre', 'type', 'anneAcademique', 'telechargemements'],
       order: [['createdAt', 'DESC']],
-      ...bornes,
+      ...bornesCours,
     });
 
     const sujets = onlyCours ? [] : await Sujet.findAll({
@@ -206,7 +209,7 @@ const rechercherDocuments = async (req, res, next) => {
       attributes: ['id', 'titre', 'type', 'type_epreuve', 'session', 'annee', 'annee_academique',
         'avecCorrige', 'taille_octets', 'nb_telechargements', 'telechargemements'],
       order: [['annee', 'DESC'], ['id', 'DESC']],
-      ...bornes,
+      ...bornesSujets,
     });
 
     const documents = [];

@@ -427,7 +427,7 @@ const spec = {
         { name: 'ecole_id', in: 'query', schema: { type: 'integer' } },
         { name: 'type', in: 'query', schema: { type: 'string' }, description: '`cours`, `sujet`, ou un type précis (`pdf`, `partiel`, `tp`…).' },
         { name: 'annee', in: 'query', schema: { type: 'string' }, description: 'Année académique (cours) ou année d\'examen (sujets).' },
-        { name: 'recents', in: 'query', schema: { type: 'integer', enum: [1] }, description: 'Sans terme ni filtre : renvoie les derniers documents publiés (60 par type au plus).' },
+        { name: 'recents', in: 'query', schema: { type: 'integer', enum: [1] }, description: 'Sans terme ni filtre : renvoie les derniers documents publiés (150 fichiers de cours et 60 sujets au plus).' },
         { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
         { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
       ],
