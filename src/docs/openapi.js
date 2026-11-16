@@ -413,7 +413,7 @@ const spec = {
 
     '/search/documents': { get: { tags: ['Recherche'],
       summary: 'Rechercher des sujets et des cours (sans accents ni casse) — sujets d\'abord, année académique décroissante',
-      description: 'Fournir un terme (`q` ou `nom`) ou au moins un filtre. Résultats paginés : 20 par défaut, 50 au plus.',
+      description: 'Fournir un terme (`q` ou `nom`), au moins un filtre, ou `recents=1` pour obtenir les derniers documents publiés. Résultats paginés : 20 par défaut, 50 au plus.',
       parameters: [
         { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Terme recherché, sans tenir compte des accents ni de la casse (« systeme » trouve « Système »).' },
         { name: 'nom', in: 'query', schema: { type: 'string' }, description: 'Alias de `q`.' },
@@ -427,6 +427,7 @@ const spec = {
         { name: 'ecole_id', in: 'query', schema: { type: 'integer' } },
         { name: 'type', in: 'query', schema: { type: 'string' }, description: '`cours`, `sujet`, ou un type précis (`pdf`, `partiel`, `tp`…).' },
         { name: 'annee', in: 'query', schema: { type: 'string' }, description: 'Année académique (cours) ou année d\'examen (sujets).' },
+        { name: 'recents', in: 'query', schema: { type: 'integer', enum: [1] }, description: 'Sans terme ni filtre : renvoie les derniers documents publiés (60 par type au plus).' },
         { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
         { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
       ],

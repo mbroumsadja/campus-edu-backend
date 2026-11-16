@@ -36,6 +36,7 @@ const ilike = (columnPath, term) => {
 //    - ecole_id (optionnel) : identifiant de l'école
 //    - annee (optionnel) : année académique ou année de sujet
 //    - type (optionnel) : cours, sujet, pdf, video, slide, autre, partiel, rattrapage, terminal, tp, td
+//    - recents=1 (optionnel) : sans terme ni filtre, renvoie les derniers documents publiés
 //  Retourne : liste de documents avec lien de téléchargement, type, niveau, filière, école, code UE
 // ──────────────────────────────────────────────────────────────────
 const rechercherDocuments = async (req, res, next) => {
@@ -60,9 +61,12 @@ const rechercherDocuments = async (req, res, next) => {
       type || annee
     );
 
-    if (!searchTerm && !hasFilters) {
+    const recents = ['1', 'true'].includes(String(req.query.recents));
+    if (!searchTerm && !hasFilters && !recents) {
       return error(res, 'Fournissez un terme de recherche ou au moins un filtre.', 400);
     }
+    // Sans critère, on borne la lecture aux derniers documents publiés
+    const bornes = !searchTerm && !hasFilters ? { limit: 60 } : {};
 
     const ueWhere = {};
     const filiereWhere = {};
@@ -193,6 +197,7 @@ const rechercherDocuments = async (req, res, next) => {
       ],
       attributes: ['id', 'titre', 'type', 'anneAcademique', 'telechargemements'],
       order: [['createdAt', 'DESC']],
+      ...bornes,
     });
 
     const sujets = onlyCours ? [] : await Sujet.findAll({
@@ -201,6 +206,7 @@ const rechercherDocuments = async (req, res, next) => {
       attributes: ['id', 'titre', 'type', 'type_epreuve', 'session', 'annee', 'annee_academique',
         'avecCorrige', 'taille_octets', 'nb_telechargements', 'telechargemements'],
       order: [['annee', 'DESC'], ['id', 'DESC']],
+      ...bornes,
     });
 
     const documents = [];
@@ -295,7 +301,7 @@ const rechercherDocuments = async (req, res, next) => {
     };
 
     if (total === 0) {
-      if (page === 1) await journaliserRechercheVide(searchTerm); // CE-21 : alimente la liste des recherches sans résultat
+      if (page === 1 && searchTerm) await journaliserRechercheVide(searchTerm); // CE-21 : alimente la liste des recherches sans résultat
       return success(res, {
         nombre_resultats: 0,
         documents: [],
