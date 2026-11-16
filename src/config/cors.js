@@ -9,7 +9,7 @@ const isLocalOrigin = (origin) => LOCAL_ORIGIN.test(origin);
 const getAllowedOrigins = () => {
   const list = [
     process.env.FRONTEND_URL || 'https://campus-edu-admin.vercel.app',
-    'https://campus-edu-page.vercel.app', // page publique (inscription, supports)
+    'https://campus-edu-theta.vercel.app', // page publique (inscription, supports)
     ...(process.env.CORS_ORIGINS || '').split(','),
   ];
   return list.map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
