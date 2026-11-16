@@ -2,6 +2,7 @@
 // Logique métier : login, refresh, logout
 
 const bcrypt           = require('bcryptjs');
+const { nomFactice, erreurAdresse } = require('../../utils/identite');
 const { Op }           = require('sequelize');
 const { Utilisateur, Session, Filiere } = require('../../models');
 const sessions = require('./sessions');
@@ -131,6 +132,13 @@ const register = async (req, res, next) => {
     if (/^(ADM|ENS)/.test(matricule)) {
       return error(res, 'Ce matricule n\'est pas valide pour une inscription étudiante.', 400);
     }
+    const problemes = [
+      { field: 'nom', message: nomFactice(nom, 'nom') },
+      { field: 'prenom', message: nomFactice(prenom, 'prénom') },
+      { field: 'email', message: await erreurAdresse(email) },
+    ].filter((p) => p.message);
+    if (problemes.length) return error(res, problemes[0].message, 400, problemes);
+
     const filiere = await Filiere.findByPk(filiere_id);
     if (!filiere) return error(res, 'Filière introuvable.', 400);
 

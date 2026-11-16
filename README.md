@@ -169,7 +169,7 @@ Généré depuis `src/docs/openapi.js` (74 opérations). Les paramètres, corps 
 | GET | `/api/v1/notifications/etat` | oui | État du service de mails : SMTP, interrupteur, abonnés (admin) |
 | GET | `/api/v1/notifications/historique` | oui | Historique des envois de mails (admin) |
 | PATCH | `/api/v1/notifications/reglage` | oui | Suspendre ou réactiver les mails de publication (admin) |
-| POST | `/api/v1/notifications/test` | oui | Envoyer un mail de test (admin) |
+| POST | `/api/v1/notifications/incident` | oui | Prévenir tous les comptes actifs d'un incident du système (admin, 1 envoi / 5 min) |
 | POST | `/api/v1/notifications/renvoyer/{coursId}` | oui | Renvoyer le mail d'un contenu publié (admin) |
 
 #### Forfaits
@@ -628,3 +628,12 @@ CREATE TABLE paiements (id SERIAL PRIMARY KEY, utilisateur_id INTEGER NOT NULL R
 ```sql
 CREATE INDEX paiements_utilisateur_created ON paiements (utilisateur_id, created_at);
 ```
+
+
+## Inscription : noms et adresses contrôlés
+
+L'inscription refuse les noms ou prénoms fantaisistes (test, teste, essai, aaaa, chiffres, suite de consonnes) et les adresses jetables ou d'exemple (mailinator, yopmail, example.com, `test@…`). Elle vérifie aussi que le domaine de l'adresse peut recevoir du courrier (enregistrement MX, à défaut A). Une panne DNS passagère n'empêche pas l'inscription. `VERIFIER_MAIL_DNS=false` désactive ce contrôle DNS.
+
+## Avis d'incident
+
+`POST /api/v1/notifications/incident` (admin) envoie un message à tous les comptes actifs ayant une adresse, quelle que soit leur préférence de mails de publication. Un envoi par tranche de 5 minutes. Le mail de test a été retiré.
