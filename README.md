@@ -508,7 +508,7 @@ Nouveau type `cours_demande` avec les champs `nom_etudiant` et `nom_cours` (migr
 | `INSCRIPTION_OUVERTE=false` | ferme les inscriptions (403) |
 | `INSCRIPTION_VALIDATION=true` | le compte reste `en_attente` jusqu'à validation par un admin, sans jeton renvoyé |
 | `REGISTER_RATE_LIMIT_MAX` | remplace la limite de 5 par heure |
-| `CORS_ORIGINS` | origines autorisées en plus de `FRONTEND_URL` (la page `https://campus-edu-page.vercel.app` est déjà dans la liste) |
+| `CORS_ORIGINS` | origines autorisées en plus de `FRONTEND_URL` (la page `https://campus-edu-theta.vercel.app` est déjà dans la liste) |
 
 Sans `INSCRIPTION_VALIDATION`, le compte est actif tout de suite : la filière et le niveau sont déclarés par l'étudiant et donnent accès aux supports correspondants.
 
