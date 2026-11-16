@@ -464,10 +464,11 @@ const spec = {
         { name: 'type', in: 'query', required: true, schema: { type: 'string', enum: ['cours', 'sujet'] } },
         { name: 'id', in: 'query', required: true, schema: { type: 'integer' } },
         { name: 'document_id', in: 'query', schema: { type: 'integer' } },
-        { name: 'corrige', in: 'query', schema: { type: 'boolean' } }],
+        { name: 'corrige', in: 'query', schema: { type: 'boolean' } },
+        { name: 'format', in: 'query', schema: { type: 'string', enum: ['json'] }, description: 'json : renvoie `{ data: { url } }` au lieu de rediriger (application web qui envoie le jeton en en-tête).' }],
       responses: { 302: { description: 'Redirection vers le fichier sur le CDN Vercel Blob (le client suit la redirection). Aucun octet ne transite par l\'API.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } },
           200: { description: 'Fichier (uniquement si DOWNLOAD_MODE=proxy)', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
-        400: err('Paramètres invalides'), ...pick(401, 403, 404, 429) } } },
+        400: err('Paramètres invalides'), 402: err('Forfait requis (code FORFAIT_REQUIS, data.forfait)'), ...pick(401, 403, 404, 429) } } },
 
     '/upload/client-token': { post: { tags: ['Upload'], summary: 'Jeton d\'upload direct vers Vercel Blob (enseignant, admin)', security: secured,
       requestBody: jsonBody({ type: 'object', description: 'Corps envoyé par le SDK @vercel/blob/client.' }),

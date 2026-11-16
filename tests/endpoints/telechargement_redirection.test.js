@@ -27,6 +27,12 @@ describe('Téléchargement : 302 vers Blob', () => {
     expect((await Sujet.findByPk(sujet.id)).nb_telechargements).toBe(avant + 1);
   });
 
+  it('?format=json renvoie l\'adresse du fichier au lieu de rediriger', async () => {
+    const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}&format=json`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.url).toBe(`${BLOB}/cdn-Ab12.pdf?download=1`);
+  });
+
   it('un sujet non publié reste inaccessible (404, pas de redirection)', async () => {
     await Sujet.update({ statut: 'en_attente' }, { where: { id: sujet.id } });
     const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`).redirects(0);

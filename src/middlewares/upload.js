@@ -123,6 +123,8 @@ const downloadStoredFile = async (res, storagePath, fileName) => {
       // La réponse dépend du comptage et du limiteur : jamais mise en cache
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Referrer-Policy', 'no-referrer');
+      // ?format=json : l'application web, qui envoie le jeton dans un en-tête, reçoit l'adresse au lieu d'une redirection
+      if (res.req?.query?.format === 'json') return res.json({ success: true, data: { url: cible.toString() } });
       return res.redirect(302, cible.toString());
     }
 
