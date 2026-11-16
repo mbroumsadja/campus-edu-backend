@@ -52,7 +52,7 @@ const spec = {
       '- Réponses : `{ success, message?, data }`; erreurs : `{ success: false, message, errors? }`.',
   },
   servers: [{ url: '/api/v1' }],
-  tags: ['Auth', 'Utilisateurs', 'Cours', 'Sujets', 'Filières', 'Écoles', 'Recherche', 'Upload', 'Demandes', 'Notifications', 'Forfaits', 'Statistiques', 'Configuration']
+  tags: ['Auth', 'Utilisateurs', 'Cours', 'Sujets', 'Filières', 'Écoles', 'Recherche', 'Upload', 'Demandes', 'Notifications', 'Forfaits', 'Paiements', 'Statistiques', 'Configuration']
     .map((name) => ({ name })),
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
@@ -295,6 +295,15 @@ const spec = {
     '/forfaits/abonnements/{id}/annuler': { patch: { tags: ['Forfaits'], summary: 'Annuler un abonnement (admin)', security: secured,
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
       responses: { 200: ok('Annulé', envelope({ type: 'object' })), ...pick(401, 403, 404) } } },
+    '/paiements': { post: { tags: ['Paiements'], summary: 'Payer un forfait par Fapshi : renvoie le lien de paiement (étudiant)', security: secured,
+      requestBody: jsonBody({ type: 'object', required: ['forfait_code'], properties: { forfait_code: { type: 'string', enum: ['cours', 'sujets', 'supports'] } } }),
+      responses: { 201: ok('Paiement créé', envelope({ type: 'object', properties: { paiement_id: { type: 'integer' }, lien: { type: 'string' } } })), 403: err('Compte non étudiant'), 409: err('Forfaits non ouverts'), 503: err('Paiement en ligne non configuré'), ...pick(401, 404) } } },
+    '/paiements/{id}': { get: { tags: ['Paiements'], summary: 'État d\'un de mes paiements (vérifié chez Fapshi, active le forfait si réussi)', security: secured,
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+      responses: { 200: ok('État', envelope({ type: 'object', properties: { statut: { type: 'string', enum: ['en_attente', 'reussi', 'echoue', 'expire'] } } })), ...pick(401, 404) } } },
+    '/paiements/webhook': { post: { tags: ['Paiements'], summary: 'Notification Fapshi (l\'état est toujours relu chez Fapshi)',
+      requestBody: jsonBody({ type: 'object', properties: { transId: { type: 'string' } } }),
+      responses: { 200: ok('Reçu', envelope({ type: 'object' })) } } },
     '/auth/change-password': { put: { tags: ['Auth'], summary: 'Changer son mot de passe', security: secured,
       requestBody: jsonBody({ type: 'object', properties: { ancienPassword: { type: 'string' }, nouveauPassword: { type: 'string' } } }),
       responses: { 200: ok('Mis à jour', envelope({ type: 'object' })), 400: err('Données invalides'), ...pick(401) } } },

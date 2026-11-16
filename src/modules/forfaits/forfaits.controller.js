@@ -1,9 +1,10 @@
 const { Op } = require('sequelize');
 const { Forfait, Abonnement, Utilisateur } = require('../../models');
 const { success, created, error, paginated } = require('../../utils/apiResponse');
+const fapshi = require('../../utils/fapshi');
+const { accorderAbonnement } = require('../../utils/abonnements');
 const { assurerForfaits, lireReglages, ecrireReglages, forfaitsActifsDe } = require('../../utils/acces');
 
-const JOUR = 24 * 3600 * 1000;
 const fmtForfait = (f) => ({ code: f.code, nom: f.nom, description: f.description, prix: f.prix, duree_jours: f.duree_jours, actif: f.actif });
 const fmtAbo = (a) => ({
   id: a.id, forfait_code: a.forfait_code, debut: a.debut, fin: a.fin, statut: a.statut,
@@ -24,6 +25,7 @@ const lister = async (req, res, next) => {
       actifs: reglages.actifs,
       libre_jusqu_au: reglages.libre_jusqu_au,
       instructions_paiement: reglages.instructions_paiement,
+      paiement_en_ligne: fapshi.configure(),
       forfaits: forfaits.map((f) => ({ ...fmtForfait(f), possede: possedes.has(f.code) })),
     });
   } catch (err) { next(err); }
@@ -134,16 +136,9 @@ const accorder = async (req, res, next) => {
     if (!Number.isInteger(jours) || jours < 1 || jours > 1830) return error(res, 'duree_jours doit être compris entre 1 et 1830.', 400);
     if (montant !== undefined && (!Number.isInteger(montant) || montant < 0)) return error(res, 'montant doit être un entier en FCFA.', 400);
 
-    // Renouvellement : la période s'ajoute à la fin de l'abonnement encore en cours
-    const encours = await Abonnement.findOne({
-      where: { utilisateur_id: user.id, forfait_code, statut: 'actif', fin: { [Op.gte]: new Date() } }, order: [['fin', 'DESC']],
-    });
-    const debut = encours ? encours.fin : new Date();
-    const abo = await Abonnement.create({
-      utilisateur_id: user.id, forfait_code, debut: encours ? encours.debut : debut,
-      fin: new Date(debut.getTime() + jours * JOUR), source: 'manuel',
-      reference: reference ? String(reference).slice(0, 100) : null,
-      montant: montant === undefined ? forfait.prix : montant, accorde_par: req.user.id,
+    const abo = await accorderAbonnement({
+      utilisateurId: user.id, forfait, jours, source: 'manuel', reference,
+      montant: montant === undefined ? forfait.prix : montant, accordePar: req.user.id,
     });
     abo.utilisateur = user;
     return created(res, fmtAbo(abo), 'Forfait activé.');

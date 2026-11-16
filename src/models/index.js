@@ -535,6 +535,19 @@ const Abonnement = sequelize.define('Abonnement', {
   accorde_par:    { type: DataTypes.INTEGER },
 }, { tableName: 'abonnements', indexes: [{ fields: ['utilisateur_id', 'forfait_code', 'fin'] }] });
 
+const Paiement = sequelize.define('Paiement', {
+  id:             { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  utilisateur_id: { type: DataTypes.INTEGER, allowNull: false },
+  forfait_code:   { type: DataTypes.STRING(20), allowNull: false },
+  montant:        { type: DataTypes.INTEGER, allowNull: false },
+  fournisseur:    { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'fapshi' },
+  trans_id:       { type: DataTypes.STRING(60), unique: true },
+  lien:           { type: DataTypes.TEXT },
+  statut:         { type: DataTypes.STRING(12), allowNull: false, defaultValue: 'en_attente', comment: 'en_attente | reussi | echoue | expire' },
+  abonnement_id:  { type: DataTypes.INTEGER },
+}, { tableName: 'paiements', indexes: [{ fields: ['utilisateur_id', 'created_at'] }] });
+Paiement.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur', onDelete: 'CASCADE' });
+
 Utilisateur.hasMany(Abonnement, { foreignKey: 'utilisateur_id', as: 'abonnements', onDelete: 'CASCADE' });
 Abonnement.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 Abonnement.belongsTo(Utilisateur, { foreignKey: 'accorde_par', as: 'accordePar', onDelete: 'SET NULL' });
@@ -637,4 +650,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement };

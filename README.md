@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (71 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (74 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -184,6 +184,14 @@ Généré depuis `src/docs/openapi.js` (71 opérations). Les paramètres, corps 
 | GET | `/api/v1/forfaits/abonnements` | oui | Lister les abonnements (admin) |
 | POST | `/api/v1/forfaits/abonnements` | oui | Activer un forfait par matricule après vérification du paiement (admin) |
 | PATCH | `/api/v1/forfaits/abonnements/{id}/annuler` | oui | Annuler un abonnement (admin) |
+
+#### Paiements
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| POST | `/api/v1/paiements` | oui | Payer un forfait par Fapshi : renvoie le lien de paiement (étudiant) |
+| GET | `/api/v1/paiements/{id}` | oui | État d'un de mes paiements (vérifié chez Fapshi, active le forfait si réussi) |
+| POST | `/api/v1/paiements/webhook` | non | Notification Fapshi (l'état est toujours relu chez Fapshi) |
 
 #### Statistiques
 
@@ -600,4 +608,23 @@ CREATE INDEX abonnements_utilisateur_forfait_fin ON abonnements (utilisateur_id,
 
 ```sql
 INSERT INTO forfaits (code, nom, description, prix) VALUES ('cours', 'Accès aux cours', 'Tous les cours de votre parcours pendant un an.', 500), ('sujets', 'Accès aux sujets d''examen', 'Sujets d''examen et corrigés pendant un an.', 1000), ('supports', 'Accès aux supports de révision', 'Supports de révision pendant un an.', 2000);
+```
+
+
+### Paiement en ligne (Fapshi)
+
+Variables à définir dans Vercel : `FAPSHI_API_USER`, `FAPSHI_API_KEY` (une clé `FAK_TEST_…` utilise le bac à sable), `PAGE_URL` (adresse de la page, défaut `https://campus-edu-theta.vercel.app`).
+
+Dans le tableau de bord Fapshi, déclarer le webhook : `https://<backend>/api/v1/paiements/webhook`.
+
+Déroulement : `POST /api/v1/paiements` crée le paiement et renvoie le lien Fapshi. Au retour, la page appelle `GET /api/v1/paiements/{id}`. Le webhook fait la même vérification. Dans les deux cas l'état est relu chez Fapshi (`GET /payment-status/{transId}`), jamais déduit du corps reçu, et le forfait est activé une seule fois. Sans les variables, `GET /forfaits` renvoie `paiement_en_ligne: false` et l'activation manuelle reste possible.
+
+SQL de production (migration `20261117000019`) :
+
+```sql
+CREATE TABLE paiements (id SERIAL PRIMARY KEY, utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE, forfait_code VARCHAR(20) NOT NULL REFERENCES forfaits(code), montant INTEGER NOT NULL, fournisseur VARCHAR(20) NOT NULL DEFAULT 'fapshi', trans_id VARCHAR(60) UNIQUE, lien TEXT, statut VARCHAR(12) NOT NULL DEFAULT 'en_attente', abonnement_id INTEGER REFERENCES abonnements(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+```
+
+```sql
+CREATE INDEX paiements_utilisateur_created ON paiements (utilisateur_id, created_at);
 ```
