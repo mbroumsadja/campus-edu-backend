@@ -31,6 +31,13 @@ const registerRules = [
 // ── Routes publiques ──────────────────────────────────────────────
 router.post('/login',   loginRules, validate, controller.login);
 router.post('/register', registerRules, validate, controller.register);
+router.post('/register/verifier',
+  body('email').trim().isEmail().withMessage('Adresse e-mail invalide').normalizeEmail(),
+  body('code').trim().matches(/^\d{6}$/).withMessage('Le code contient 6 chiffres'),
+  validate, controller.verifierInscription);
+router.post('/register/renvoyer',
+  body('email').trim().isEmail().withMessage('Adresse e-mail invalide').normalizeEmail(),
+  validate, controller.renvoyerCode);
 router.post('/refresh', controller.refresh);
 
 // ── Routes protégées ──────────────────────────────────────────────

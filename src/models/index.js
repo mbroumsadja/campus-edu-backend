@@ -548,6 +548,22 @@ const Paiement = sequelize.define('Paiement', {
 }, { tableName: 'paiements', indexes: [{ fields: ['utilisateur_id', 'created_at'] }] });
 Paiement.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur', onDelete: 'CASCADE' });
 
+const InscriptionEnAttente = sequelize.define('InscriptionEnAttente', {
+  id:            { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  email:         { type: DataTypes.STRING(150), allowNull: false, unique: true },
+  matricule:     { type: DataTypes.STRING(20), allowNull: false },
+  nom:           { type: DataTypes.STRING(80), allowNull: false },
+  prenom:        { type: DataTypes.STRING(80), allowNull: false },
+  filiere_id:    { type: DataTypes.INTEGER, allowNull: false },
+  niveau:        { type: DataTypes.STRING(5), allowNull: false },
+  password_hash: { type: DataTypes.STRING(100), allowNull: false },
+  code_hash:     { type: DataTypes.STRING(64), allowNull: false },
+  expire_le:     { type: DataTypes.DATE, allowNull: false },
+  tentatives:    { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  envois:        { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  dernier_envoi: { type: DataTypes.DATE, allowNull: false },
+}, { tableName: 'inscriptions_en_attente' });
+
 Utilisateur.hasMany(Abonnement, { foreignKey: 'utilisateur_id', as: 'abonnements', onDelete: 'CASCADE' });
 Abonnement.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 Abonnement.belongsTo(Utilisateur, { foreignKey: 'accorde_par', as: 'accordePar', onDelete: 'SET NULL' });
@@ -650,4 +666,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };

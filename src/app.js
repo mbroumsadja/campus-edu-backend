@@ -11,7 +11,7 @@ const { connectDB }      = require('./config/database_production');
 const logger             = require('./utils/logger');
 const { errorHandler, notFound } = require('./middlewares/errorHandler');
 const { corsOptions }    = require('./config/cors');
-const { globalLimiter, loginLimiter, registerLimiter } = require('./middlewares/rateLimiters');
+const { globalLimiter, loginLimiter, registerLimiter, registerVerifLimiter } = require('./middlewares/rateLimiters');
 
 // ── Routes ───────────────────────────────────────────────────────
 const apiRouter = require('./routes/api');
@@ -57,7 +57,7 @@ app.use(morgan((tokens, req, res) => {
 // 6. Rate limiting (fenêtre 15 min, store partagé si Upstash est configuré)
 app.use(['/api/v1', '/api'], globalLimiter);
 app.use(['/api/v1/auth/login', '/api/auth/login'], loginLimiter);
-app.use(['/api/v1/auth/register', '/api/auth/register'], registerLimiter);
+app.use(['/api/v1/auth/register', '/api/auth/register'], registerLimiter, registerVerifLimiter);
 
 // 7. Servir les fichiers uploadés (accès contrôlé via les routes /telecharger)
 //    Note: en production, déléguer ce rôle à Nginx pour de meilleures performances

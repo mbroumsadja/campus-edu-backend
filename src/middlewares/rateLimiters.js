@@ -109,6 +109,7 @@ const demandeLimiter = rateLimit({
 
 // ── Inscription publique : 5 / heure / IP ────────────────────────
 const registerLimiter = rateLimit({
+  skip: (req) => req.path !== '/' && req.path !== '', // les sous-routes (code, renvoi) ont leur limiteur
   windowMs: 60 * 60 * 1000,
   max: parseInt(process.env.REGISTER_RATE_LIMIT_MAX, 10) || 5,
   standardHeaders: true,
@@ -117,4 +118,15 @@ const registerLimiter = rateLimit({
   handler: tooMany('Trop de créations de compte depuis cette connexion. Réessayez plus tard.'),
 });
 
-module.exports = { globalLimiter, loginLimiter, downloadLimiter, demandeLimiter, registerLimiter, UpstashStore };
+// Confirmation et renvoi du code : 30 / heure / IP (le code lui-même est limité à 5 essais)
+const registerVerifLimiter = rateLimit({
+  skip: (req) => req.path === '/' || req.path === '',
+  windowMs: 60 * 60 * 1000,
+  max: parseInt(process.env.REGISTER_VERIF_RATE_LIMIT_MAX, 10) || 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: buildStore('rl:register-verif:'),
+  handler: tooMany('Trop de tentatives de confirmation. Réessayez plus tard.'),
+});
+
+module.exports = { registerVerifLimiter, globalLimiter, loginLimiter, downloadLimiter, demandeLimiter, registerLimiter, UpstashStore };

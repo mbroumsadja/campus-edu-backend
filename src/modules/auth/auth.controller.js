@@ -3,6 +3,7 @@
 
 const bcrypt           = require('bcryptjs');
 const { nomFactice, erreurAdresse } = require('../../utils/identite');
+const code = require('../../utils/codeInscription');
 const { Op }           = require('sequelize');
 const { Utilisateur, Session, Filiere } = require('../../models');
 const sessions = require('./sessions');
@@ -149,46 +150,102 @@ const register = async (req, res, next) => {
       return error(res, 'Un compte existe déjà avec cette adresse e-mail.', 409);
     }
 
-    const statut = process.env.INSCRIPTION_VALIDATION === 'true' ? 'en_attente' : 'actif';
-    const utilisateur = await Utilisateur.create({
-      matricule, nom, prenom, email,
-      role: 'etudiant',
-      niveau,
-      filiere_id,
-      statut,
-      password: await bcrypt.hash(password, 12),
-    });
+    const donnees = { matricule, nom, prenom, email, filiere_id, niveau, passwordHash: await bcrypt.hash(password, 12) };
 
-    await audit({
-      action: 'REGISTER',
-      utilisateur_id: utilisateur.id,
-      details: { matricule, statut },
-      ipAddress: req.ip,
-      userAgent: req.get('User-Agent'),
-    });
-
-    if (statut === 'en_attente') {
-      return success(res, { statut }, 'Compte créé. Il sera activé après validation par l\'administration.', 201);
+    // Avec l'envoi de mails configuré, le compte n'est créé qu'après confirmation du code reçu
+    if (code.verificationActive()) {
+      const envoye = await code.demarrerVerification(donnees);
+      if (!envoye) return error(res, 'Le code n\'a pas pu être envoyé. Vérifiez votre adresse e-mail et réessayez.', 502);
+      return success(res, { verification: true, email, expire_dans: code.EXPIRATION_S, renvoi_dans: code.DELAI_RENVOI_S },
+        'Un code de confirmation vient d\'être envoyé à votre adresse e-mail.');
     }
-
-    const { accessToken, refreshToken } = await sessions.ouvrirSession(utilisateur, req);
-    await utilisateur.update({ derniereConnexion: new Date() });
-    return success(res, {
-      statut,
-      accessToken,
-      refreshToken,
-      utilisateur: {
-        id: utilisateur.id, matricule: utilisateur.matricule, nom: utilisateur.nom,
-        prenom: utilisateur.prenom, role: utilisateur.role, niveau: utilisateur.niveau,
-        filiere: { id: filiere.id, nom: filiere.nom, code: filiere.code },
-      },
-    }, 'Compte créé avec succès.', 201);
+    return creerCompte(donnees, filiere, req, res);
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
       return error(res, 'Un compte existe déjà avec ce matricule ou cet e-mail.', 409);
     }
     next(err);
   }
+};
+
+// Création du compte étudiant et ouverture de session (après contrôles, et confirmation du code si exigée)
+const creerCompte = async ({ matricule, nom, prenom, email, filiere_id, niveau, passwordHash }, filiere, req, res) => {
+  const statut = process.env.INSCRIPTION_VALIDATION === 'true' ? 'en_attente' : 'actif';
+  const utilisateur = await Utilisateur.create({
+    matricule, nom, prenom, email, role: 'etudiant', niveau, filiere_id, statut, password: passwordHash,
+  });
+
+  await audit({
+    action: 'REGISTER',
+    utilisateur_id: utilisateur.id,
+    details: { matricule, statut },
+    ipAddress: req.ip,
+    userAgent: req.get('User-Agent'),
+  });
+
+  if (statut === 'en_attente') {
+    return success(res, { statut }, 'Compte créé. Il sera activé après validation par l\'administration.', 201);
+  }
+
+  const { accessToken, refreshToken } = await sessions.ouvrirSession(utilisateur, req);
+  await utilisateur.update({ derniereConnexion: new Date() });
+  return success(res, {
+    statut,
+    accessToken,
+    refreshToken,
+    utilisateur: {
+      id: utilisateur.id, matricule: utilisateur.matricule, nom: utilisateur.nom,
+      prenom: utilisateur.prenom, role: utilisateur.role, niveau: utilisateur.niveau,
+      filiere: { id: filiere.id, nom: filiere.nom, code: filiere.code },
+    },
+  }, 'Compte créé avec succès.', 201);
+};
+
+// ──────────────────────────────────────────────────────────────────
+//  POST /auth/register/verifier  — { email, code } : confirme l'adresse et crée le compte
+// ──────────────────────────────────────────────────────────────────
+const verifierInscription = async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '');
+    const r = await code.controler(email, String(req.body.code || ''));
+    if (r.erreur) return error(res, r.erreur, r.status);
+    const { en_attente: p } = r;
+
+    // Pendant l'attente, quelqu'un a pu prendre le matricule ou l'adresse
+    if (await Utilisateur.findOne({ where: { matricule: p.matricule } })) {
+      await p.destroy();
+      return error(res, 'Un compte existe déjà avec ce matricule. Connectez-vous.', 409);
+    }
+    if (await Utilisateur.findOne({ where: { email: p.email } })) {
+      await p.destroy();
+      return error(res, 'Un compte existe déjà avec cette adresse e-mail.', 409);
+    }
+    const filiere = await Filiere.findByPk(p.filiere_id);
+    if (!filiere) return error(res, 'Filière introuvable.', 400);
+
+    const donnees = {
+      matricule: p.matricule, nom: p.nom, prenom: p.prenom, email: p.email,
+      filiere_id: p.filiere_id, niveau: p.niveau, passwordHash: p.password_hash,
+    };
+    await p.destroy();
+    return await creerCompte(donnees, filiere, req, res);
+  } catch (err) {
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return error(res, 'Un compte existe déjà avec ce matricule ou cet e-mail.', 409);
+    }
+    next(err);
+  }
+};
+
+// ──────────────────────────────────────────────────────────────────
+//  POST /auth/register/renvoyer  — { email } : nouveau code (1 par minute, 5 au plus)
+// ──────────────────────────────────────────────────────────────────
+const renvoyerCode = async (req, res, next) => {
+  try {
+    const r = await code.renvoyer(String(req.body.email || ''));
+    if (r.erreur) return error(res, r.erreur, r.status);
+    return success(res, { expire_dans: code.EXPIRATION_S, renvoi_dans: code.DELAI_RENVOI_S }, 'Un nouveau code vient d\'être envoyé.');
+  } catch (err) { next(err); }
 };
 
 // ──────────────────────────────────────────────────────────────────
@@ -330,5 +387,5 @@ const changerNotifications = async (req, res, next) => {
   }
 };
 
-module.exports = { login, register, refresh, logout, me, changePassword, listerSessions, revoquerSession, changerNotifications };
+module.exports = { login, register, verifierInscription, renvoyerCode, refresh, logout, me, changePassword, listerSessions, revoquerSession, changerNotifications };
 

@@ -55,6 +55,18 @@ const envoyerEnLots = async (destinataires, { sujet, texte, html }) => {
   return { envoyes, echecs, desactive: false };
 };
 
+// Mail individuel (code de confirmation) : le destinataire est le seul à le recevoir. Retourne true si accepté.
+const envoyerUn = async (destinataire, { sujet, texte, html }) => {
+  if (!actif()) return false;
+  try {
+    await getTransporter().sendMail({ from: process.env.MAIL_FROM, to: destinataire, subject: sujet, text: texte, html });
+    return true;
+  } catch (err) {
+    logger.error(`Échec d'envoi du mail « ${sujet} » : ${err.message}`);
+    return false;
+  }
+};
+
 // Résumé de la configuration pour l'écran d'administration (jamais le mot de passe)
 const configuration = () => ({
   configure: actif(),
@@ -64,4 +76,4 @@ const configuration = () => ({
   taille_lot: TAILLE_LOT,
 });
 
-module.exports = { envoyerEnLots, actif, configuration, TAILLE_LOT };
+module.exports = { envoyerEnLots, envoyerUn, actif, configuration, TAILLE_LOT };

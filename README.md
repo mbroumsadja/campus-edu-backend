@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (74 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (76 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -76,6 +76,8 @@ Généré depuis `src/docs/openapi.js` (74 opérations). Les paramètres, corps 
 | DELETE | `/api/v1/auth/sessions/{id}` | oui | Déconnecter un appareil |
 | GET | `/api/v1/auth/me` | oui | Profil de l'utilisateur connecté |
 | PATCH | `/api/v1/auth/me/notifications` | oui | Activer ou couper les mails de publication (cours, supports) |
+| POST | `/api/v1/auth/register/verifier` | non | Confirmer l'inscription avec le code reçu par mail : crée le compte et ouvre la session |
+| POST | `/api/v1/auth/register/renvoyer` | non | Renvoyer le code (1 par minute, 5 au plus) |
 | PUT | `/api/v1/auth/change-password` | oui | Changer son mot de passe |
 
 #### Utilisateurs
@@ -637,3 +639,20 @@ L'inscription refuse les noms ou prénoms fantaisistes (test, teste, essai, aaaa
 ## Avis d'incident
 
 `POST /api/v1/notifications/incident` (admin) envoie un message à tous les comptes actifs ayant une adresse, quelle que soit leur préférence de mails de publication. Un envoi par tranche de 5 minutes. Le mail de test a été retiré.
+
+
+## Confirmation de l'inscription par code
+
+Quand l'envoi de mails est configuré (`SMTP_HOST`, `MAIL_FROM`), `POST /auth/register` n'ouvre pas de compte : il envoie un code à 6 chiffres à l'adresse indiquée et répond `{ verification: true, email, expire_dans, renvoi_dans }`. Le compte est créé par `POST /auth/register/verifier` avec `{ email, code }`, qui renvoie la session comme l'inscription directe.
+
+- Code valable 15 minutes, 5 essais, usage unique, stocké haché.
+- `POST /auth/register/renvoyer` : un code par minute, 5 envois au plus.
+- Le matricule n'est pas réservé pendant l'attente : une inscription en attente ne bloque personne.
+- Sans SMTP, ou avec `INSCRIPTION_CODE=false`, l'inscription crée le compte directement comme avant.
+- `INSCRIPTION_VALIDATION=true` reste possible après la confirmation du code.
+
+SQL de production (migration `20261117000020`) :
+
+```sql
+CREATE TABLE inscriptions_en_attente (id SERIAL PRIMARY KEY, email VARCHAR(150) NOT NULL UNIQUE, matricule VARCHAR(20) NOT NULL, nom VARCHAR(80) NOT NULL, prenom VARCHAR(80) NOT NULL, filiere_id INTEGER NOT NULL, niveau VARCHAR(5) NOT NULL, password_hash VARCHAR(100) NOT NULL, code_hash VARCHAR(64) NOT NULL, expire_le TIMESTAMPTZ NOT NULL, tentatives INTEGER NOT NULL DEFAULT 0, envois INTEGER NOT NULL DEFAULT 1, dernier_envoi TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+```
