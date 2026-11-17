@@ -18,11 +18,17 @@ const hacher = (code, email) => crypto
   .createHmac('sha256', process.env.JWT_SECRET || 'campus-edu')
   .update(`${email}:${code}`).digest('hex');
 
-const envoyerCode = (email, prenom, code) => mailer.envoyerUn(email, {
+// Page publique (jamais l'administration, voir PAGE_URL)
+const pageUrl = () => (process.env.PAGE_URL || 'https://campus-edu-theta.vercel.app').split(',')[0].trim().replace(/\/$/, '');
+
+const envoyerCode = (email, prenom, code) => {
+  const lien = `${pageUrl()}/verification?email=${encodeURIComponent(email)}&code=${code}`;
+  return mailer.envoyerUn(email, {
   sujet: `Votre code Campus Edu : ${code}`,
-  texte: `Bonjour ${prenom},\n\nVotre code de confirmation est ${code}. Il est valable 15 minutes.\n\nSi vous n'avez pas demandé ce code, ignorez ce message.\nL'équipe Campus Edu`,
-  html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0a1b3d"><p>Bonjour ${String(prenom).replace(/[<>&"']/g, '')},</p><p>Votre code de confirmation Campus Edu :</p><p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:16px 0">${code}</p><p>Il est valable 15 minutes. Si vous n'avez pas demandé ce code, ignorez ce message.</p></div>`,
-});
+  texte: `Bonjour ${prenom},\n\nVotre code de confirmation est ${code}. Il est valable 15 minutes.\n\nPour revenir directement à la confirmation : ${lien}\n\nSi vous n'avez pas demandé ce code, ignorez ce message.\nL'équipe Campus Edu`,
+  html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0a1b3d"><p>Bonjour ${String(prenom).replace(/[<>&"']/g, '')},</p><p>Votre code de confirmation Campus Edu :</p><p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:16px 0">${code}</p><p><a href="${lien}" style="display:inline-block;background:#1456d6;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600">Confirmer mon inscription</a></p><p>Il est valable 15 minutes. Si vous n'avez pas demandé ce code, ignorez ce message.</p></div>`,
+  });
+};
 
 // Crée (ou remplace) l'inscription en attente de cette adresse et envoie le code. false si le mail n'est pas parti.
 const demarrerVerification = async ({ email, matricule, nom, prenom, filiere_id, niveau, passwordHash }) => {
