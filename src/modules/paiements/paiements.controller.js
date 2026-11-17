@@ -1,5 +1,5 @@
 const { sequelize, Forfait, Paiement, Utilisateur } = require('../../models');
-const { success, created, error } = require('../../utils/apiResponse');
+const { success, created, error, paginated } = require('../../utils/apiResponse');
 const { accorderAbonnement } = require('../../utils/abonnements');
 const { assurerForfaits, lireReglages } = require('../../utils/acces');
 const fapshi = require('../../utils/fapshi');
@@ -86,4 +86,37 @@ const webhook = async (req, res) => {
   return res.status(200).json({ success: true });
 };
 
-module.exports = { demarrer, etat, webhook };
+// GET /paiements/admin?statut=&page=&limit= — paiements en ligne (admin)
+const lister = async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const where = {};
+    if (['en_attente', 'reussi', 'echoue', 'expire'].includes(req.query.statut)) where.statut = req.query.statut;
+    const { rows, count } = await Paiement.findAndCountAll({
+      where, order: [['id', 'DESC']], limit, offset: (page - 1) * limit,
+      include: [{ model: Utilisateur, as: 'utilisateur', attributes: ['id', 'matricule', 'nom', 'prenom'] }],
+    });
+    return paginated(res, rows.map((p) => ({
+      ...fmt(p), trans_id: p.trans_id,
+      utilisateur: p.utilisateur && { matricule: p.utilisateur.matricule, nom: p.utilisateur.nom, prenom: p.utilisateur.prenom },
+    })), count, page, limit);
+  } catch (err) { next(err); }
+};
+
+// POST /paiements/:id/verifier — relit l'état chez Fapshi et active le forfait si le paiement est réussi (admin)
+const verifier = async (req, res, next) => {
+  try {
+    const p = await Paiement.findByPk(req.params.id);
+    if (!p) return error(res, 'Paiement introuvable.', 404);
+    if (!p.trans_id) return error(res, 'Ce paiement n\'a pas de transaction Fapshi.', 409);
+    await reconcilier(p);
+    const msg = { reussi: 'Paiement confirmé, forfait activé.', echoue: 'Le paiement a échoué chez Fapshi.', expire: 'Le paiement a expiré chez Fapshi.', en_attente: 'Fapshi indique que le paiement n\'est pas encore terminé.' }[p.statut];
+    return success(res, fmt(p), msg);
+  } catch (err) {
+    if (err instanceof fapshi.FapshiError) return error(res, err.message, err.status);
+    next(err);
+  }
+};
+
+module.exports = { demarrer, etat, webhook, lister, verifier };

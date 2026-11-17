@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (76 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -192,6 +192,8 @@ Généré depuis `src/docs/openapi.js` (76 opérations). Les paramètres, corps 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
 | POST | `/api/v1/paiements` | oui | Payer un forfait par Fapshi : renvoie le lien de paiement (étudiant) |
+| GET | `/api/v1/paiements/admin` | oui | Lister les paiements en ligne (admin) |
+| POST | `/api/v1/paiements/{id}/verifier` | oui | Revérifier un paiement chez Fapshi et activer le forfait s'il est réussi (admin) |
 | GET | `/api/v1/paiements/{id}` | oui | État d'un de mes paiements (vérifié chez Fapshi, active le forfait si réussi) |
 | POST | `/api/v1/paiements/webhook` | non | Notification Fapshi (l'état est toujours relu chez Fapshi) |
 
