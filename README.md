@@ -617,7 +617,7 @@ INSERT INTO forfaits (code, nom, description, prix) VALUES ('cours', 'Accès aux
 
 ### Paiement en ligne (Fapshi)
 
-Variables à définir dans Vercel : `FAPSHI_API_USER`, `FAPSHI_API_KEY` (une clé `FAK_TEST_…` utilise le bac à sable), `PAGE_URL` (adresse de la page, défaut `https://campus-edu-theta.vercel.app`).
+Variables à définir dans Vercel : `FAPSHI_API_USER`, `FAPSHI_API_KEY` (une clé `FAK_TEST_…` utilise le bac à sable), `PAGE_URL` (adresse de la page publique, défaut `https://campus-edu-theta.vercel.app` ; ne pas y mettre l’adresse de l’administration).
 
 Dans le tableau de bord Fapshi, déclarer le webhook : `https://<backend>/api/v1/paiements/webhook`.
 

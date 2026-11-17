@@ -5,7 +5,8 @@ const { assurerForfaits, lireReglages } = require('../../utils/acces');
 const fapshi = require('../../utils/fapshi');
 const logger = require('../../utils/logger');
 
-const pageUrl = () => (process.env.PAGE_URL || process.env.FRONTEND_URL || 'https://campus-edu-theta.vercel.app').split(',')[0].trim().replace(/\/$/, '');
+// FRONTEND_URL désigne l'administration : le retour de paiement va toujours à la page publique
+const pageUrl = () => (process.env.PAGE_URL || 'https://campus-edu-theta.vercel.app').split(',')[0].trim().replace(/\/$/, '');
 const fmt = (p) => ({ id: p.id, forfait_code: p.forfait_code, montant: p.montant, statut: p.statut, created_at: p.createdAt });
 
 // Interroge Fapshi et applique le résultat. Idempotent : appelé par le retour de l'étudiant et par le webhook.
