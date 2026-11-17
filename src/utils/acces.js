@@ -15,6 +15,7 @@ const CLES = {
   active_le: 'forfaits_active_le',
   libre_jusqu_au: 'forfaits_libre_jusqu_au',
   instructions: 'forfaits_instructions_paiement',
+  contact: 'forfaits_contact_whatsapp',
 };
 const LIBRE_PAR_DEFAUT = '2027-09-30';
 const INSTRUCTIONS_PAR_DEFAUT = "Payez par Orange Money ou MTN MoMo, puis envoyez votre matricule et la référence du paiement à l'administration. Votre forfait est activé après vérification.";
@@ -33,10 +34,11 @@ const lireReglages = async () => {
     active_le: v[CLES.active_le] || null,
     libre_jusqu_au: v[CLES.libre_jusqu_au] || LIBRE_PAR_DEFAUT,
     instructions_paiement: v[CLES.instructions] || INSTRUCTIONS_PAR_DEFAUT,
+    contact_whatsapp: v[CLES.contact] || null,
   };
 };
 
-const ecrireReglages = async ({ actifs, active_le, libre_jusqu_au, instructions_paiement }) => {
+const ecrireReglages = async ({ actifs, active_le, libre_jusqu_au, instructions_paiement, contact_whatsapp }) => {
   const actuels = await lireReglages();
   const ecritures = [];
   const poser = (cle, valeur) => ecritures.push(Parametre.upsert({ cle, valeur: String(valeur) }));
@@ -48,6 +50,7 @@ const ecrireReglages = async ({ actifs, active_le, libre_jusqu_au, instructions_
   if (active_le) poser(CLES.active_le, new Date(active_le).toISOString());
   if (libre_jusqu_au) poser(CLES.libre_jusqu_au, libre_jusqu_au);
   if (typeof instructions_paiement === 'string') poser(CLES.instructions, instructions_paiement.trim() || INSTRUCTIONS_PAR_DEFAUT);
+  if (typeof contact_whatsapp === 'string') poser(CLES.contact, contact_whatsapp.replace(/[^\d]/g, ''));
   await Promise.all(ecritures);
   return lireReglages();
 };

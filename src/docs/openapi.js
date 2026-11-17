@@ -280,7 +280,7 @@ const spec = {
     '/forfaits/admin': { get: { tags: ['Forfaits'], summary: 'Réglages, forfaits et chiffres (admin)', security: secured,
       responses: { 200: ok('État', envelope({ type: 'object' })), ...pick(401, 403) } } },
     '/forfaits/reglage': { patch: { tags: ['Forfaits'], summary: 'Activer les forfaits, période gratuite, instructions de paiement (admin)', security: secured,
-      requestBody: jsonBody({ type: 'object', properties: { actifs: { type: 'boolean' }, libre_jusqu_au: { type: 'string', example: '2027-09-30' }, active_le: { type: 'string', format: 'date-time' }, instructions_paiement: { type: 'string' } } }),
+      requestBody: jsonBody({ type: 'object', properties: { actifs: { type: 'boolean' }, libre_jusqu_au: { type: 'string', example: '2027-09-30' }, active_le: { type: 'string', format: 'date-time' }, instructions_paiement: { type: 'string' }, contact_whatsapp: { type: 'string', example: '237690000000' } } }),
       responses: { 200: ok('Enregistré', envelope({ type: 'object' })), 400: err('Valeur invalide'), ...pick(401, 403) } } },
     '/forfaits/{code}': { patch: { tags: ['Forfaits'], summary: 'Modifier le prix, la durée ou la visibilité d\'un forfait (admin)', security: secured,
       parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', enum: ['cours', 'sujets', 'supports'] } }],

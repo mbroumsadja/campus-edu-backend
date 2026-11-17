@@ -25,6 +25,7 @@ const lister = async (req, res, next) => {
       actifs: reglages.actifs,
       libre_jusqu_au: reglages.libre_jusqu_au,
       instructions_paiement: reglages.instructions_paiement,
+      contact_whatsapp: reglages.contact_whatsapp,
       paiement_en_ligne: fapshi.configure(),
       forfaits: forfaits.map((f) => ({ ...fmtForfait(f), possede: possedes.has(f.code) })),
     });
@@ -63,14 +64,17 @@ const etat = async (_req, res, next) => {
 // PATCH /forfaits/reglage
 const reglage = async (req, res, next) => {
   try {
-    const { actifs, libre_jusqu_au, active_le, instructions_paiement } = req.body;
+    const { actifs, libre_jusqu_au, active_le, instructions_paiement, contact_whatsapp } = req.body;
     if (actifs !== undefined && typeof actifs !== 'boolean') return error(res, 'actifs doit être true ou false.', 400);
     if (libre_jusqu_au !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(libre_jusqu_au)) return error(res, 'libre_jusqu_au doit être au format AAAA-MM-JJ.', 400);
     if (active_le !== undefined && Number.isNaN(Date.parse(active_le))) return error(res, 'active_le est invalide.', 400);
     if (instructions_paiement !== undefined && (typeof instructions_paiement !== 'string' || instructions_paiement.length > 600)) {
       return error(res, 'instructions_paiement : 600 caractères maximum.', 400);
     }
-    return success(res, await ecrireReglages({ actifs, libre_jusqu_au, active_le, instructions_paiement }), 'Réglage enregistré.');
+    if (contact_whatsapp !== undefined && !/^(\+?\d[\d\s.-]{7,17}\d)?$/.test(String(contact_whatsapp).trim())) {
+      return error(res, 'contact_whatsapp doit être un numéro avec l\'indicatif (ex. 237690000000).', 400);
+    }
+    return success(res, await ecrireReglages({ actifs, libre_jusqu_au, active_le, instructions_paiement, contact_whatsapp }), 'Réglage enregistré.');
   } catch (err) { next(err); }
 };
 
