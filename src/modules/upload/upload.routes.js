@@ -29,4 +29,11 @@ router.post('/verifier-doublon',
   verifierDoublon
 );
 
+// Diagnostic du Blob (admin) : stockage utilisé + essai d'écriture/relecture/suppression
+router.get('/blob-test', verifyToken, authorize('admin'), async (req, res) => {
+  const { diagnostiquerBlob } = require('../../utils/blobTest');
+  const rapport = await diagnostiquerBlob({ ecrire: req.query.ecrire !== 'false' });
+  return res.status(rapport.utilisable ? 200 : 503).json({ success: rapport.utilisable, message: rapport.utilisable ? 'Blob utilisable' : 'Blob bloqué ou en erreur', data: rapport });
+});
+
 module.exports = router;
