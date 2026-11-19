@@ -548,10 +548,6 @@ const spec = {
         requestBody: jsonBody({ type: 'object', required: ['statut'], properties: { statut: { type: 'string', enum: ['nouvelle', 'en_cours', 'traitee', 'rejetee'] } } }),
         responses: { 200: ok('Mis à jour', envelope({ type: 'object' })), 400: err('Statut invalide'), ...pick(401, 403, 404) } } },
 
-    '/upload/blob-test': { get: { tags: ['Upload'], summary: 'Diagnostic du Blob (admin)', security: secured,
-      description: 'Lit la taille utilisée du store, puis écrit, relit et supprime un petit fichier de test. Répond 503 si le Blob est bloqué ou en erreur. `?ecrire=false` pour ne faire que la lecture.',
-      parameters: [{ name: 'ecrire', in: 'query', schema: { type: 'boolean', default: true } }],
-      responses: { 200: ok('Blob utilisable', { type: 'object' }), 503: { description: 'Blob bloqué ou en erreur' } } } },
     '/upload/verifier-doublon': { post: { tags: ['Upload'], summary: 'Vérifier si un fichier existe déjà (empreinte SHA-256), avant l\'upload', security: secured,
       description: 'Envoyer `sha256` (une empreinte) ou `sha256s` (1 à 20). Cherche dans les sujets, les corrigés et les documents de cours. À appeler avant d\'envoyer le fichier vers Blob.',
       requestBody: jsonBody({ type: 'object', properties: {
