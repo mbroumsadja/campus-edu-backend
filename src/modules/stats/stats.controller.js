@@ -23,14 +23,14 @@ const tableauDeBord = async (req, res, next) => {
       sequelize.query(`SELECT jour::text AS jour, sum(telechargements)::int AS telechargements
                          FROM stats_quotidiennes WHERE jour BETWEEN :depuis AND :jusqua GROUP BY jour ORDER BY jour`, r),
       sequelize.query(`SELECT s.type, s.cible_id AS id, sum(s.telechargements)::int AS telechargements,
-                              COALESCE(su.titre, c.titre) AS titre
+                              COALESCE(su.titre, c.titre) AS titre, max(s.jour)::text AS dernier_jour
                          FROM stats_quotidiennes s
                          LEFT JOIN sujets su ON s.type = 'sujet' AND su.id = s.cible_id
                          LEFT JOIN cours c   ON s.type = 'cours'  AND c.id  = s.cible_id
                         WHERE s.jour BETWEEN :depuis AND :jusqua
                         GROUP BY s.type, s.cible_id, su.titre, c.titre
                         ORDER BY telechargements DESC, s.cible_id LIMIT 10`, r),
-      sequelize.query(`SELECT terme, sum(nb)::int AS nb FROM recherches_vides
+      sequelize.query(`SELECT terme, sum(nb)::int AS nb, max(jour)::text AS dernier_jour FROM recherches_vides
                         WHERE jour BETWEEN :depuis AND :jusqua GROUP BY terme ORDER BY nb DESC, terme LIMIT 20`, r),
     ]);
 
