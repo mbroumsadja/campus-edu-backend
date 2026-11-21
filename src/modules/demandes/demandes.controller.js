@@ -8,6 +8,9 @@ const { success, created, error, paginated } = require('../../utils/apiResponse'
 const { audit } = require('../../utils/audit');
 
 const empreinte = (ip) => crypto.createHmac('sha256', process.env.JWT_SECRET || 'dev').update(String(ip || '')).digest('hex');
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Téléphone : 8 à 15 chiffres, avec +, espaces, points ou tirets tolérés
+const telephoneValide = (c) => /^\+?[\d\s.()-]{8,20}$/.test(c) && (c.match(/\d/g) || []).length >= 8 && (c.match(/\d/g) || []).length <= 15;
 const nbLiens = (t) => (String(t).match(/https?:\/\/|www\./gi) || []).length;
 
 // POST /demandes — public (connexion facultative)
@@ -24,7 +27,13 @@ const creerDemande = async (req, res, next) => {
     const message = req.body.message && String(req.body.message).trim()
       ? String(req.body.message).trim()
       : `Demande du cours « ${nomCours} » par ${nomEtudiant}.`;
-    const contact = req.body.contact ? String(req.body.contact).trim() : null;
+    let contact = req.body.contact ? String(req.body.contact).trim() : null;
+    // Une demande de cours doit pouvoir être suivie : à défaut de contact saisi, on reprend l'e-mail du compte connecté
+    if (type === 'cours_demande' && !contact && req.user?.email) contact = req.user.email;
+    if (type === 'cours_demande' && !contact) return error(res, 'Indiquez un numéro de téléphone, un numéro WhatsApp ou une adresse e-mail pour être recontacté.', 400);
+    if (contact && !EMAIL.test(contact) && !telephoneValide(contact)) {
+      return error(res, 'Contact invalide : saisissez un numéro de téléphone (8 chiffres ou plus) ou une adresse e-mail.', 400);
+    }
 
     if (nbLiens(message) > 1) return error(res, 'Les messages contenant plusieurs liens sont refusés.', 400);
 
