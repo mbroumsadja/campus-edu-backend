@@ -337,6 +337,8 @@ const rechercherDocuments = async (req, res, next) => {
 const telechargerDocument = async (req, res, next) => {
   try {
     const { type, id, corrige } = req.query;
+    // Aperçu : renvoie seulement l'adresse du fichier (format=json), sans forfait ni compteur de téléchargement
+    const apercu = req.query.apercu === '1' && req.query.format === 'json';
     if (!type || !id) {
       return error(res, 'Les paramètres "type" et "id" sont requis pour le téléchargement.', 400);
     }
@@ -356,7 +358,7 @@ const telechargerDocument = async (req, res, next) => {
       // Support de révision : connexion obligatoire, étudiant limité à sa filière et son niveau
       const refus = await refuserAccesSupport(req.user, cours);
       if (refus) return error(res, refus.message, refus.status);
-      const sansForfait = await refuserSansForfait(req.user, { type: 'cours', categorie: cours.categorie, creeLe: cours.createdAt });
+      const sansForfait = apercu ? null : await refuserSansForfait(req.user, { type: 'cours', categorie: cours.categorie, creeLe: cours.createdAt });
       if (sansForfait) return repondreRefus(res, sansForfait);
 
       let doc;
@@ -368,10 +370,12 @@ const telechargerDocument = async (req, res, next) => {
         if (!doc) return error(res, 'Aucun document disponible.', 404);
       }
 
-      await bump(cours, 'telechargemements');
-      await compterTelechargement('cours', cours.id);
+      if (!apercu) {
+        await bump(cours, 'telechargemements');
+        await compterTelechargement('cours', cours.id);
+      }
 
-      if (req.user) {
+      if (req.user && !apercu) {
         await memoriserTelechargement(Telechargement, {
           utilisateur_id: req.user.id,
           cours_id: cours.id,
@@ -392,7 +396,7 @@ const telechargerDocument = async (req, res, next) => {
       if (!sujet || sujet.statut !== 'publie') {
         return error(res, 'Sujet non disponible.', 404);
       }
-      const sansForfait = await refuserSansForfait(req.user, { type: 'sujet', creeLe: sujet.createdAt });
+      const sansForfait = apercu ? null : await refuserSansForfait(req.user, { type: 'sujet', creeLe: sujet.createdAt });
       if (sansForfait) return repondreRefus(res, sansForfait);
 
       const useCorrige = corrige === 'true';
@@ -407,8 +411,10 @@ const telechargerDocument = async (req, res, next) => {
         ? `corrige_${sujet.titre.replace(/\s+/g, '_')}.pdf`
         : `sujet_${sujet.titre.replace(/\s+/g, '_')}.pdf`;
 
-      await bump(sujet, ['telechargemements', 'nb_telechargements']);
-      await compterTelechargement('sujet', sujet.id);
+      if (!apercu) {
+        await bump(sujet, ['telechargemements', 'nb_telechargements']);
+        await compterTelechargement('sujet', sujet.id);
+      }
       return downloadStoredFile(res, storagePath, fileName);
     }
 

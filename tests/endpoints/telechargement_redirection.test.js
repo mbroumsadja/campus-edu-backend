@@ -33,6 +33,22 @@ describe('Téléchargement : 302 vers Blob', () => {
     expect(res.body.data.url).toBe(`${BLOB}/cdn-Ab12.pdf?download=1`);
   });
 
+  it('?apercu=1&format=json renvoie l\'adresse sans ?download=1 et ne compte pas de téléchargement', async () => {
+    const avant = (await Sujet.findByPk(sujet.id)).nb_telechargements;
+    const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}&format=json&apercu=1`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.url).toBe(`${BLOB}/cdn-Ab12.pdf`);
+    expect((await Sujet.findByPk(sujet.id)).nb_telechargements).toBe(avant);
+  });
+
+  it('apercu sans format=json est ignoré : redirection et comptage habituels', async () => {
+    const avant = (await Sujet.findByPk(sujet.id)).nb_telechargements;
+    const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}&apercu=1`).redirects(0);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toMatch(/download=1/);
+    expect((await Sujet.findByPk(sujet.id)).nb_telechargements).toBe(avant + 1);
+  });
+
   it('un sujet non publié reste inaccessible (404, pas de redirection)', async () => {
     await Sujet.update({ statut: 'en_attente' }, { where: { id: sujet.id } });
     const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`).redirects(0);

@@ -119,7 +119,8 @@ const downloadStoredFile = async (res, storagePath, fileName) => {
     // DOWNLOAD_MODE=proxy rétablit le relais du fichier (retour arrière).
     if ((process.env.DOWNLOAD_MODE || 'redirect') !== 'proxy') {
       const cible = new URL(storagePath);
-      cible.searchParams.set('download', '1'); // Vercel Blob : Content-Disposition: attachment
+      const apercu = res.req?.query?.apercu === '1' && res.req?.query?.format === 'json';
+      if (!apercu) cible.searchParams.set('download', '1'); // Vercel Blob : Content-Disposition: attachment
       // La réponse dépend du comptage et du limiteur : jamais mise en cache
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Referrer-Policy', 'no-referrer');
