@@ -518,7 +518,7 @@ const spec = {
         requestBody: jsonBody({ type: 'object', required: ['type', 'message'], properties: {
           type: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande'] },
           message: { type: 'string', minLength: 10, maxLength: 1000 },
-          contact: { type: 'string', maxLength: 150, description: 'E-mail ou téléphone, Obligatoire pour cours_demande (repris du compte connecté s'il est absent). Téléphone ou WhatsApp (8 à 15 chiffres) ou e-mail.' },
+          contact: { type: 'string', maxLength: 150, description: 'Obligatoire pour cours_demande (repris du compte connecté s’il est absent). Téléphone ou WhatsApp (8 à 15 chiffres) ou e-mail.' },
           ue_id: { type: 'integer', description: 'Obligatoire pour `sujet_manquant`.' },
           sujet_id: { type: 'integer', description: 'Obligatoire pour `signalement`.' },
           site_web: { type: 'string', description: 'Champ piège : doit rester vide.' } } }),
