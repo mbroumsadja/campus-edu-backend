@@ -59,9 +59,9 @@ const diagnostiquerBlob = async ({ ecrire = true } = {}) => {
     const [lignes] = await sequelize.query(`
       SELECT substring(u FROM '^https://([^/]+)/') AS hote, count(*)::int AS fichiers
         FROM (
-          SELECT "cheminFichier" AS u FROM cours_documents
-          UNION ALL SELECT "cheminFichier" FROM sujets
-          UNION ALL SELECT "cheminCorrige" FROM sujets WHERE "cheminCorrige" IS NOT NULL
+          SELECT chemin_fichier AS u FROM cours_documents
+          UNION ALL SELECT chemin_fichier FROM sujets
+          UNION ALL SELECT chemin_corrige FROM sujets WHERE chemin_corrige IS NOT NULL
         ) t WHERE u IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`);
     rapport.fichiers_par_hote = lignes.map((l) => ({
       ...l, store: (l.hote || '').split('.')[0].toLowerCase(), meme_store_que_le_jeton: !!store && (l.hote || '').toLowerCase().startsWith(`${store}.`),
