@@ -6,8 +6,14 @@ const LIMITE_GRATUITE = 1024 ** 3; // 1 Go (offre Hobby)
 const lire = (e) => {
   const m = String((e && e.message) || e);
   const quota = /suspend|blocked|exceed|limit|quota|usage/i.test(m);
-  const jeton = !quota && /token|unauthor|forbidden|401|403/i.test(m);
-  return { message: m, cause: quota ? 'quota_depasse' : jeton ? 'jeton_invalide' : 'autre' };
+  // Store créé en privé alors que le code dépose en public (ou l'inverse)
+  const prive = /private|public access|access.*(not|cannot|can't)/i.test(m);
+  const jeton = !quota && !prive && /token|unauthor|forbidden|401|403/i.test(m);
+  return {
+    message: m,
+    cause: prive ? 'store_prive' : quota ? 'quota_depasse' : jeton ? 'jeton_invalide' : 'autre',
+    ...(prive ? { conseil: 'Le store semble privé : créez un store Public (Vercel > Storage > Blob), ou définissez BLOB_ACCESS_MODE.' } : {}),
+  };
 };
 
 const diagnostiquerBlob = async ({ ecrire = true } = {}) => {
