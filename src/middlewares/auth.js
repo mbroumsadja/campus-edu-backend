@@ -4,6 +4,23 @@
 const jwt              = require('jsonwebtoken');
 const { Utilisateur, Session } = require('../models');
 const { error }        = require('../utils/apiResponse');
+const { sequelize }    = require('../models');
+
+// Activité réelle d'un appareil : on rafraîchit last_used_at au plus une fois par minute et par appareil
+const battementMs = () => Number(process.env.BATTEMENT_MS ?? 60000);
+const dernierBattement = new Map();
+const battement = (sid) => {
+  const maintenant = Date.now();
+  if (maintenant - (dernierBattement.get(sid) || 0) < battementMs()) return;
+  dernierBattement.set(sid, maintenant);
+  if (dernierBattement.size > 5000) dernierBattement.clear();
+  sequelize.query(
+    `UPDATE sessions SET last_used_at = now()
+      WHERE famille_id = :sid AND revoked_at IS NULL
+        AND (last_used_at IS NULL OR last_used_at < now() - make_interval(secs => :min))`,
+    { replacements: { sid, min: Math.floor(battementMs() / 1000) } }
+  ).catch(() => {});
+};
 
 // ──────────────────────────────────────────────────────────────────
 //  verifyToken : vérifie le JWT dans l'en-tête Authorization
@@ -41,6 +58,7 @@ const verifyToken = async (req, res, next) => {
       const session = await Session.findOne({ where: { famille_id: decoded.sid, revoked_at: null }, attributes: ['id'] });
       if (!session) return error(res, 'Session terminée. Veuillez vous reconnecter.', 401);
       req.sessionId = decoded.sid;
+      battement(decoded.sid);
     }
 
     req.user = utilisateur;

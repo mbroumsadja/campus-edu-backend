@@ -25,10 +25,17 @@ const journaliserRechercheVide = (terme) => {
     { replacements: { t } }));
 };
 
+// Volume réel de recherches (avec terme, première page) et part sans résultat
+const compterRecherche = (trouve) => sans('recherche', () => sequelize.query(
+  `INSERT INTO recherches_quotidiennes (jour, total, sans_resultat) VALUES (${JOUR}, 1, :vide)
+   ON CONFLICT (jour) DO UPDATE SET total = recherches_quotidiennes.total + 1,
+                                    sans_resultat = recherches_quotidiennes.sans_resultat + :vide`,
+  { replacements: { vide: trouve ? 0 : 1 } }));
+
 // Historique par utilisateur : une seule ligne par (utilisateur, cours)
 const memoriserTelechargement = (Telechargement, valeurs) => sans('historique', () => Telechargement.findOrCreate({
   where: { utilisateur_id: valeurs.utilisateur_id, cours_id: valeurs.cours_id },
   defaults: valeurs,
 }));
 
-module.exports = { compterTelechargement, journaliserRechercheVide, memoriserTelechargement };
+module.exports = { compterTelechargement, compterRecherche, journaliserRechercheVide, memoriserTelechargement };

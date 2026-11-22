@@ -1,7 +1,7 @@
 // src/modules/search/search.controller.js
 const path = require('path');
 const { bump } = require('../../utils/audit');
-const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide } = require('../../utils/stats');
+const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide, compterRecherche } = require('../../utils/stats');
 const { refuserAccesSupport } = require('../../utils/supports');
 const { refuserSansForfait, repondreRefus, contexteAcces, evaluer, forfaitPour } = require('../../utils/acces');
 const { Cours, Sujet, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
@@ -310,6 +310,8 @@ const rechercherDocuments = async (req, res, next) => {
       hasNext: page < totalPages,
       hasPrev: page > 1,
     };
+
+    if (page === 1 && searchTerm) await compterRecherche(total > 0);
 
     if (total === 0) {
       if (page === 1 && searchTerm) await journaliserRechercheVide(searchTerm); // CE-21 : alimente la liste des recherches sans résultat

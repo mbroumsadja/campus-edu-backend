@@ -438,6 +438,13 @@ const RechercheVide = sequelize.define('RechercheVide', {
   nb:    { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
 }, { tableName: 'recherches_vides', timestamps: false });
 
+// Volume réel de recherches par jour (avec terme, première page) : sert au taux de réussite
+const RechercheQuotidienne = sequelize.define('RechercheQuotidienne', {
+  jour:  { type: DataTypes.DATEONLY, primaryKey: true },
+  total: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  sans_resultat: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+}, { tableName: 'recherches_quotidiennes', timestamps: false });
+
 
 // ══════════════════════════════════════════════════════════════════
 //  MODÈLE : Session (appareil connecté) — CE-12
@@ -666,4 +673,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, RechercheQuotidienne, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };
