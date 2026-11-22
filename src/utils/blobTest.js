@@ -12,7 +12,9 @@ const lire = (e) => {
 
 const diagnostiquerBlob = async ({ ecrire = true } = {}) => {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
-  const rapport = { jeton_present: !!token, utilisable: false, lecture: null, ecriture: null, relecture: null, suppression: null };
+  // Identifiant du store déduit du jeton (vercel_blob_rw_<STORE>_<secret>) : il n'est pas secret, le reste du jeton l'est
+  const store = token && /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(token)?.[1]?.toLowerCase();
+  const rapport = { jeton_present: !!token, store_jeton: store || null, utilisable: false, lecture: null, ecriture: null, relecture: null, suppression: null };
   if (!token) return rapport;
   let bloque = false;
 
@@ -51,6 +53,20 @@ const diagnostiquerBlob = async ({ ecrire = true } = {}) => {
     }
   }
   rapport.utilisable = !bloque;
+  // Où pointent réellement les documents enregistrés : un jeton changé ne déplace pas les anciens fichiers
+  try {
+    const { sequelize } = require('../models');
+    const [lignes] = await sequelize.query(`
+      SELECT substring(u FROM '^https://([^/]+)/') AS hote, count(*)::int AS fichiers
+        FROM (
+          SELECT "cheminFichier" AS u FROM cours_documents
+          UNION ALL SELECT "cheminFichier" FROM sujets
+          UNION ALL SELECT "cheminCorrige" FROM sujets WHERE "cheminCorrige" IS NOT NULL
+        ) t WHERE u IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`);
+    rapport.fichiers_par_hote = lignes.map((l) => ({
+      ...l, store: (l.hote || '').split('.')[0].toLowerCase(), meme_store_que_le_jeton: !!store && (l.hote || '').toLowerCase().startsWith(`${store}.`),
+    }));
+  } catch (_e) { rapport.fichiers_par_hote = null; }
   return rapport;
 };
 
