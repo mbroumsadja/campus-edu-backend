@@ -642,8 +642,37 @@ Sujet.belongsTo(UE, { foreignKey: { name: 'ue_id', allowNull: false }, onDelete:
 Utilisateur.hasMany(Cours, { foreignKey: 'enseignant_id', as: 'coursEnseignes' });
 Cours.belongsTo(Utilisateur, { foreignKey: 'enseignant_id', as: 'enseignant' });
 
+// Fichiers d'un sujet d'examen : plusieurs sujets (épreuves) et plusieurs corrigés par sujet.
+// Sujet.cheminFichier / cheminCorrige gardent le premier fichier de chaque rôle (anciens clients).
+const SujetFichier = sequelize.define('SujetFichier', {
+  id:        { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  sujet_id:  { type: DataTypes.INTEGER, allowNull: false },
+  role:      { type: DataTypes.ENUM('sujet', 'corrige'), allowNull: false, defaultValue: 'sujet' },
+  cheminFichier: { type: DataTypes.STRING(500), allowNull: false, field: 'chemin_fichier' },
+  nomOrigine:    { type: DataTypes.STRING(255), field: 'nom_origine' },
+  tailleOctets:  { type: DataTypes.BIGINT, field: 'taille_octets' },
+  mime:          { type: DataTypes.STRING(100) },
+  sha256: {
+    type:     DataTypes.CHAR(64),
+    validate: { is: { args: /^[0-9a-f]{64}$/, msg: 'Empreinte SHA-256 invalide' } },
+  },
+  ordre:     { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+}, {
+  tableName: 'sujet_fichiers',
+  indexes: [
+    { name: 'sujet_fichiers_sujet_idx', fields: ['sujet_id', 'role', 'ordre'] },
+    { name: 'sujet_fichiers_sha256_unique', unique: true, fields: ['sha256'] },
+  ],
+  hooks: {
+    beforeValidate: (f) => { if (f.nomOrigine) f.nomOrigine = cleanFileName(f.nomOrigine); },
+  },
+});
+
 Cours.hasMany(CoursDocument, { foreignKey: 'cours_id', as: 'fichiers' });
 CoursDocument.belongsTo(Cours, { foreignKey: 'cours_id', as: 'cours' });
+
+Sujet.hasMany(SujetFichier, { foreignKey: 'sujet_id', as: 'fichiers', onDelete: 'CASCADE' });
+SujetFichier.belongsTo(Sujet, { foreignKey: 'sujet_id', as: 'sujet' });
 
 // Enseignant → Sujets
 Utilisateur.hasMany(Sujet, { foreignKey: 'enseignant_id', as: 'sujetsDeposes' });
@@ -673,4 +702,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, RechercheQuotidienne, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, SujetFichier, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, RechercheQuotidienne, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };

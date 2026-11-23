@@ -4,11 +4,12 @@ const { bump } = require('../../utils/audit');
 const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide, compterRecherche } = require('../../utils/stats');
 const { refuserAccesSupport } = require('../../utils/supports');
 const { refuserSansForfait, repondreRefus, contexteAcces, evaluer, forfaitPour } = require('../../utils/acces');
-const { Cours, Sujet, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
+const { Cours, Sujet, SujetFichier, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
 const { Op, fn, col, where: whereFn } = require('sequelize');
 const { success, error } = require('../../utils/apiResponse');
 const { downloadStoredFile } = require('../../middlewares/upload');
 const { containsText } = require('../../utils/searchText');
+const { choisirFichierSujet } = require('../sujets/sujets.controller');
 
 const toSnakeCase = (str) => str.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 
@@ -213,6 +214,17 @@ const rechercherDocuments = async (req, res, next) => {
       ...bornesSujets,
     });
 
+    // Fichiers de chaque sujet (plusieurs sujets et corrigés possibles)
+    const fichiersParSujet = new Map();
+    if (sujets.length) {
+      const lignes = await SujetFichier.findAll({
+        where: { sujet_id: sujets.map((x) => x.id) },
+        attributes: ['id', 'sujet_id', 'role', 'nomOrigine', 'tailleOctets'],
+        order: [['ordre', 'ASC'], ['id', 'ASC']],
+      });
+      for (const l of lignes) fichiersParSujet.set(l.sujet_id, [...(fichiersParSujet.get(l.sujet_id) || []), l]);
+    }
+
     const documents = [];
     const ctxAcces = await contexteAcces(req.user);
     const accesDe = (type, categorie, creeLe) => {
@@ -274,6 +286,13 @@ const rechercherDocuments = async (req, res, next) => {
           disponible: true,
           deja_telecharge: false,
           avec_corrige: !!s.avecCorrige,
+          fichiers: (fichiersParSujet.get(s.id) || []).map((f) => ({
+            id: f.id,
+            role: f.role,
+            nom: f.nomOrigine,
+            taille_octets: f.tailleOctets != null ? Number(f.tailleOctets) : null,
+            lien_telechargement: `/api/v1/search/documents/telecharger?type=sujet&id=${s.id}&fichier_id=${f.id}`,
+          })),
           telechargements: s.nb_telechargements ?? s.telechargemements,
           lien_telechargement: `/api/v1/search/documents/telecharger?type=sujet&id=${s.id}`,
           lien_corrige: s.avecCorrige
@@ -401,17 +420,9 @@ const telechargerDocument = async (req, res, next) => {
       const sansForfait = apercu ? null : await refuserSansForfait(req.user, { type: 'sujet', creeLe: sujet.createdAt });
       if (sansForfait) return repondreRefus(res, sansForfait);
 
-      const useCorrige = corrige === 'true';
-      if (useCorrige) {
-        if (!sujet.avecCorrige || !sujet.cheminCorrige) {
-          return error(res, 'Aucun corrigé disponible pour ce sujet.', 404);
-        }
-      }
-
-      const storagePath = useCorrige ? sujet.cheminCorrige : sujet.cheminFichier;
-      const fileName = useCorrige
-        ? `corrige_${sujet.titre.replace(/\s+/g, '_')}.pdf`
-        : `sujet_${sujet.titre.replace(/\s+/g, '_')}.pdf`;
+      const choix = await choisirFichierSujet(sujet, { corrige, fichier_id: req.query.fichier_id });
+      if (choix.erreur) return error(res, choix.erreur, 404);
+      const { storagePath, fileName } = choix;
 
       if (!apercu) {
         await bump(sujet, ['telechargemements', 'nb_telechargements']);

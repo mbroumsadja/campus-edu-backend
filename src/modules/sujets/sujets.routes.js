@@ -20,6 +20,10 @@ const sujetV2Rules = [
   body('annee_academique').optional().matches(/^\d{4}-\d{4}$/).withMessage('annee_academique invalide (ex: 2024-2025)'),
   body('sujet.sha256').optional().matches(/^[0-9a-fA-F]{64}$/).withMessage('SHA-256 invalide'),
   body('corrige.sha256').optional().matches(/^[0-9a-fA-F]{64}$/).withMessage('SHA-256 du corrigé invalide'),
+  body('sujets').optional().isArray({ max: 10 }).withMessage('sujets : 10 fichiers au maximum'),
+  body('corriges').optional().isArray({ max: 10 }).withMessage('corriges : 10 fichiers au maximum'),
+  body('sujets.*.sha256').optional().matches(/^[0-9a-fA-F]{64}$/).withMessage('SHA-256 invalide'),
+  body('corriges.*.sha256').optional().matches(/^[0-9a-fA-F]{64}$/).withMessage('SHA-256 du corrigé invalide'),
 ];
 
 router.use(verifyToken);
@@ -77,6 +81,12 @@ router.patch('/:id/statut',
   [body('statut').isIn(['publie','archive','en_attente'])],
   validate,
   controller.changerStatut
+);
+
+router.delete('/:id/fichiers/:fichierId',
+  authorize('enseignant', 'admin'),
+  canManageOwnedResource(Sujet, 'enseignant_id'),
+  controller.supprimerFichierSujet
 );
 
 router.delete('/:id',

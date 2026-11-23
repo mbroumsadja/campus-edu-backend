@@ -7,7 +7,7 @@ const { Op } = require('sequelize');
 // `sauf.coursId` exclut les lignes du cours en cours de suppression/modification.
 const fichierEncoreUtilise = async (chemin, { sauf = {}, transaction } = {}) => {
   if (!chemin) return false;
-  const { Cours, CoursDocument, Sujet } = require('../models');
+  const { Cours, CoursDocument, Sujet, SujetFichier } = require('../models');
 
   const whereCours = { cheminFichier: chemin };
   const whereDocs = { cheminFichier: chemin };
@@ -16,12 +16,13 @@ const fichierEncoreUtilise = async (chemin, { sauf = {}, transaction } = {}) => 
     whereDocs.cours_id = { [Op.ne]: sauf.coursId };
   }
 
-  const [cours, docs, sujets] = await Promise.all([
+  const [cours, docs, sujets, fichiersSujets] = await Promise.all([
     Cours.count({ where: whereCours, transaction }),
     CoursDocument.count({ where: whereDocs, transaction }),
     Sujet.count({ where: { [Op.or]: [{ cheminFichier: chemin }, { cheminCorrige: chemin }] }, transaction }),
+    SujetFichier.count({ where: { cheminFichier: chemin }, transaction }),
   ]);
-  return cours + docs + sujets > 0;
+  return cours + docs + sujets + fichiersSujets > 0;
 };
 
 // Supprime le fichier stocké seulement s'il n'est plus utilisé ailleurs. Retourne true si supprimé.

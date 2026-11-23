@@ -181,6 +181,8 @@ const spec = {
           annee: { type: 'integer', minimum: 2000, maximum: 2100, deprecated: true, description: 'Ancien champ : utiliser `annee_academique`.' },
           ue_id: { type: 'integer', description: 'Unité d\'enseignement concernée (obligatoire).' },
           sujet: ref('SujetFichier'), corrige: { ...ref('SujetFichier'), description: 'Facultatif.' },
+          sujets: { type: 'array', maxItems: 10, items: ref('SujetFichier'), description: 'Plusieurs fichiers sujet (10 au maximum). À la modification : fichiers ajoutés.' },
+          corriges: { type: 'array', maxItems: 10, items: ref('SujetFichier'), description: 'Plusieurs corrigés (10 au maximum). À la modification : fichiers ajoutés.' },
         },
       },
       DocumentRecherche: {
@@ -397,6 +399,11 @@ const spec = {
         requestBody: jsonBody(ref('SujetCreation')),
         responses: { 201: ok('Créé', envelope(ref('Sujet'))), 400: err('Données ou URL de fichier invalides'), ...pick(401, 403, 404, 409) } },
     },
+    '/sujets/{id}/fichiers/{fichierId}': {
+      parameters: [idParam, { name: 'fichierId', in: 'path', required: true, schema: { type: 'integer' } }],
+      delete: { tags: ['Sujets'], summary: 'Retirer un fichier (sujet ou corrigé) d\'un sujet', security: secured,
+        responses: { 200: ok('Retiré', envelope(ref('Sujet'))), 409: err('Dernier fichier sujet'), ...pick(401, 403, 404) } },
+    },
     '/sujets/{id}': {
       parameters: [idParam],
       get: { tags: ['Sujets'], summary: 'Détail d\'un sujet', security: secured,
@@ -414,7 +421,7 @@ const spec = {
     '/sujets/{id}/telecharger': { parameters: [idParam],
       get: { tags: ['Sujets'], deprecated: true, summary: 'Télécharger un sujet ou son corrigé (déprécié)', security: secured,
         description: 'Remplacé par `GET /search/documents/telecharger?type=sujet&id=…` (publique, sans authentification obligatoire). Réponses : `Deprecation: true` + `Link rel="successor-version"`.',
-        parameters: [{ name: 'corrige', in: 'query', schema: { type: 'boolean' } }],
+        parameters: [{ name: 'corrige', in: 'query', schema: { type: 'boolean' } }, { name: 'fichier_id', in: 'query', schema: { type: 'integer' } }],
         responses: { 302: { description: 'Redirection vers le fichier sur le CDN Vercel Blob (le client suit la redirection). Aucun octet ne transite par l\'API.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } },
           200: { description: 'Fichier (uniquement si DOWNLOAD_MODE=proxy)', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
           ...pick(401, 404, 429) } } },
@@ -486,6 +493,7 @@ const spec = {
         { name: 'id', in: 'query', required: true, schema: { type: 'integer' } },
         { name: 'document_id', in: 'query', schema: { type: 'integer' } },
         { name: 'corrige', in: 'query', schema: { type: 'boolean' } },
+        { name: 'fichier_id', in: 'query', description: 'Sujets : un fichier précis (sujet ou corrigé).', schema: { type: 'integer' } },
         { name: 'format', in: 'query', schema: { type: 'string', enum: ['json'] }, description: 'json : renvoie `{ data: { url } }` au lieu de rediriger (application web qui envoie le jeton en en-tête).' },
         { name: 'apercu', in: 'query', schema: { type: 'string', enum: ['1'] }, description: 'Avec `format=json` : adresse du fichier pour l\'afficher (sans `?download=1`), sans vérification de forfait et sans compter un téléchargement. Les supports de révision gardent leurs règles d\'accès.' }],
       responses: { 302: { description: 'Redirection vers le fichier sur le CDN Vercel Blob (le client suit la redirection). Aucun octet ne transite par l\'API.', headers: { Location: { schema: { type: 'string', format: 'uri' } } } },
