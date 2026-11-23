@@ -475,7 +475,7 @@ const Session = sequelize.define('Session', {
 // ══════════════════════════════════════════════════════════════════
 const Demande = sequelize.define('Demande', {
   id:      { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
-  type:    { type: DataTypes.ENUM('sujet_manquant', 'signalement', 'cours_demande'), allowNull: false },
+  type:    { type: DataTypes.ENUM('sujet_manquant', 'signalement', 'cours_demande', 'probleme', 'amelioration', 'recuperation_compte'), allowNull: false },
   message: { type: DataTypes.TEXT, allowNull: false, validate: { len: [10, 1000] } },
   contact: { type: DataTypes.STRING(150), comment: 'E-mail ou téléphone, facultatif' },
   nom_etudiant: { type: DataTypes.STRING(150), comment: 'Nom de l\'étudiant qui demande un cours' },

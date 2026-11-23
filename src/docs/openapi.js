@@ -524,7 +524,7 @@ const spec = {
       post: { tags: ['Demandes'], summary: 'Demander un sujet manquant ou signaler un sujet (public, 5 / heure / IP)',
         description: 'Anti-spam : limite par IP, champ piège `site_web` (laisser vide, masqué dans le formulaire), message 10–1000 caractères, 1 lien maximum, doublon sur 24 h ignoré. L\'adresse IP n\'est pas conservée. Connexion facultative.',
         requestBody: jsonBody({ type: 'object', required: ['type', 'message'], properties: {
-          type: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande'] },
+          type: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande', 'probleme', 'amelioration', 'recuperation_compte'] },
           message: { type: 'string', minLength: 10, maxLength: 1000 },
           contact: { type: 'string', maxLength: 150, description: 'Obligatoire pour cours_demande (repris du compte connecté s’il est absent). Téléphone ou WhatsApp (8 à 15 chiffres) ou e-mail.' },
           ue_id: { type: 'integer', description: 'Obligatoire pour `sujet_manquant`.' },
@@ -536,7 +536,7 @@ const spec = {
       get: { tags: ['Demandes'], summary: 'Consulter les demandes (admin)', security: secured,
         parameters: [...pageParams,
           { name: 'statut', in: 'query', schema: { type: 'string', enum: ['nouvelle', 'en_cours', 'traitee', 'rejetee'] } },
-          { name: 'type', in: 'query', schema: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande'] } }],
+          { name: 'type', in: 'query', schema: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande', 'probleme', 'amelioration', 'recuperation_compte'] } }],
         responses: { 200: ok('Liste', paginatedOf({ type: 'object', properties: {
           id: { type: 'integer' }, type: { type: 'string' }, message: { type: 'string' }, contact: { type: 'string', nullable: true },
           statut: { type: 'string' }, created_at: { type: 'string', format: 'date-time' },
@@ -548,7 +548,7 @@ const spec = {
           ...pick(401, 403) } },
     },
     '/demandes/compteurs': { get: { tags: ['Demandes'], summary: 'Nombre de demandes par statut (admin)', security: secured,
-      parameters: [{ name: 'type', in: 'query', schema: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande'] } }],
+      parameters: [{ name: 'type', in: 'query', schema: { type: 'string', enum: ['sujet_manquant', 'signalement', 'cours_demande', 'probleme', 'amelioration', 'recuperation_compte'] } }],
       responses: { 200: ok('Compteurs', envelope({ type: 'object', properties: {
         nouvelle: { type: 'integer' }, en_cours: { type: 'integer' }, traitee: { type: 'integer' }, rejetee: { type: 'integer' }, total: { type: 'integer' } } })),
         ...pick(401, 403) } } },

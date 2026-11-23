@@ -24,13 +24,20 @@ const creerDemande = async (req, res, next) => {
     const nomEtudiant = (req.body.nom_etudiant && String(req.body.nom_etudiant).trim())
       || (req.user ? `${req.user.prenom} ${req.user.nom}`.trim() : null);
     if (type === 'cours_demande' && !nomEtudiant) return error(res, 'Le nom de l\'étudiant est obligatoire.', 400);
-    const message = req.body.message && String(req.body.message).trim()
-      ? String(req.body.message).trim()
-      : `Demande du cours « ${nomCours} » par ${nomEtudiant}.`;
+    const matricule = req.body.matricule ? String(req.body.matricule).trim().toUpperCase() : null;
+    const texte = req.body.message && String(req.body.message).trim() ? String(req.body.message).trim() : null;
+    let message;
+    if (type === 'recuperation_compte') {
+      message = `Matricule : ${matricule}${texte ? `\n${texte}` : '\nAccès au compte perdu (mot de passe oublié ou compte inaccessible).'}`;
+    } else {
+      message = texte || `Demande du cours « ${nomCours} » par ${nomEtudiant}.`;
+    }
     let contact = req.body.contact ? String(req.body.contact).trim() : null;
     // Une demande de cours doit pouvoir être suivie : à défaut de contact saisi, on reprend l'e-mail du compte connecté
-    if (type === 'cours_demande' && !contact && req.user?.email) contact = req.user.email;
-    if (type === 'cours_demande' && !contact) return error(res, 'Indiquez un numéro de téléphone, un numéro WhatsApp ou une adresse e-mail pour être recontacté.', 400);
+    const contactObligatoire = type === 'cours_demande' || type === 'recuperation_compte';
+    if (contactObligatoire && !contact && req.user?.email) contact = req.user.email;
+    if (type === 'recuperation_compte' && !nomEtudiant) return error(res, 'Indiquez votre nom complet.', 400);
+    if (contactObligatoire && !contact) return error(res, 'Indiquez un numéro de téléphone, un numéro WhatsApp ou une adresse e-mail pour être recontacté.', 400);
     if (contact && !EMAIL.test(contact) && !telephoneValide(contact)) {
       return error(res, 'Contact invalide : saisissez un numéro de téléphone (8 chiffres ou plus) ou une adresse e-mail.', 400);
     }
@@ -48,6 +55,7 @@ const creerDemande = async (req, res, next) => {
         empreinte_auteur: auteur, type,
         ue_id: ue_id || null, sujet_id: sujet_id || null,
         ...(type === 'cours_demande' && { nom_cours: nomCours }),
+        ...(['probleme', 'amelioration', 'recuperation_compte'].includes(type) && { message }),
         created_at: { [Op.gt]: new Date(Date.now() - 24 * 3600 * 1000) },
       },
       attributes: ['id'],
