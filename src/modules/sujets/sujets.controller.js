@@ -23,7 +23,10 @@ const listerSujets = async (req, res, next) => {
     const offset = (page - 1) * limit;
 
     // Seul un admin peut lister les sujets non publiés (file de validation)
-    const where = { statut: estAdmin(req.user) && ['en_attente', 'publie', 'archive'].includes(statut) ? statut : 'publie' };
+    // Admin : ?statut=tous renvoie tous les statuts (le statut reste visible sur chaque document)
+    const where = {};
+    if (estAdmin(req.user) && statut === 'tous') { /* aucun filtre de statut */ }
+    else where.statut = estAdmin(req.user) && ['en_attente', 'publie', 'archive'].includes(statut) ? statut : 'publie';
     if (ue_id)   where.ue_id   = ue_id;
     if (type)    where.type    = type;
     if (session) where.session = session;

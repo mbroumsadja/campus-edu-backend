@@ -37,7 +37,10 @@ const listerCours = async (req, res, next) => {
     const offset = (page - 1) * limit;
 
     // Construire le WHERE selon le rôle : seul un admin peut lister les cours non publiés (file de validation)
-    const where = { statut: estAdmin(req.user) && ['en_attente', 'publie', 'archive'].includes(statut) ? statut : 'publie' };
+    // Admin : ?statut=tous renvoie tous les statuts (le statut reste visible sur chaque document)
+    const where = {};
+    if (estAdmin(req.user) && statut === 'tous') { /* aucun filtre de statut */ }
+    else where.statut = estAdmin(req.user) && ['en_attente', 'publie', 'archive'].includes(statut) ? statut : 'publie';
 
     // Les supports de révision sont séparés des cours : par défaut on ne renvoie que les cours
     // (?categorie=support pour les supports, ?categorie=tous pour les deux).
