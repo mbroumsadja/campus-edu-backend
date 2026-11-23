@@ -11,7 +11,6 @@ const { downloadStoredFile } = require('../../middlewares/upload');
 const { isTrustedFileUrl } = require('../../utils/fileUrl');
 const { estAdmin } = require('../../utils/roles');
 const { cleanFileName } = require('../../utils/fileName');
-const { notifierEnArrierePlan } = require('../../utils/notifications');
 const { containsText } = require('../../utils/searchText');
 
 // Liste d'identifiants d'UE (tableau JSON ou chaîne JSON), sans doublon
@@ -252,9 +251,7 @@ const creerCours = async (req, res, next) => {
       }
       return creees;
     });
-
-    // Un cours créé par un admin est publié tout de suite : on prévient les étudiants concernés
-    if (estAdmin(req.user)) notifierEnArrierePlan(copies.map((c) => c.id));
+    // Pas de mail automatique : l'envoi se fait à la demande (bouton « Renvoyer »).
 
     if (troncCommun) {
       return created(
@@ -380,7 +377,7 @@ const changerStatut = async (req, res, next) => {
     if (!cours) return error(res, 'Cours introuvable.', 404);
 
     await cours.update({ statut });
-    if (statut === 'publie') notifierEnArrierePlan([cours.id]);
+    // Pas de mail automatique à la publication.
     return success(res, cours, `Cours ${statut} avec succès.`);
   } catch (err) {
     next(err);
