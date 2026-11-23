@@ -122,8 +122,13 @@ const modifierUtilisateur = async (req, res, next) => {
     const user = await Utilisateur.findByPk(req.params.id);
     if (!user) return error(res, 'Utilisateur introuvable.', 404);
 
-    const { nom, prenom, email, statut, filiere_id, niveau } = req.body;
+    const { nom, prenom, email, statut, filiere_id, niveau, matricule, password } = req.body;
     const updates = {};
+
+    // Un compte administrateur ne se modifie que par un super administrateur (sauf son propre profil)
+    if (estCompteAdmin(user) && !estSuperAdmin(req.user) && user.id !== req.user.id) {
+      return error(res, 'Seul un super administrateur peut modifier un compte administrateur.', 403);
+    }
 
     if (statut && estCompteAdmin(user) && !estSuperAdmin(req.user)) {
       return error(res, 'Seul un super administrateur peut valider ou modifier le statut d\'un compte administrateur.', 403);
@@ -134,20 +139,37 @@ const modifierUtilisateur = async (req, res, next) => {
       if (await estDernierSuperAdmin(user)) return error(res, 'Impossible : c\'est le dernier super administrateur actif.', 409);
     }
 
+    if (matricule && matricule.trim().toUpperCase() !== user.matricule) {
+      const nouveau = matricule.trim().toUpperCase();
+      if (await Utilisateur.findOne({ where: { matricule: nouveau, id: { [Op.ne]: user.id } } })) {
+        return error(res, 'Ce matricule est déjà utilisé par un autre compte.', 409);
+      }
+      updates.matricule = nouveau;
+    }
+    if (password) {
+      if (String(password).length < 8) return error(res, 'Le mot de passe doit contenir au moins 8 caractères.', 400);
+      updates.password = await bcrypt.hash(String(password), SALT_ROUNDS);
+    }
+    if (email !== undefined && email !== user.email && email) {
+      if (await Utilisateur.findOne({ where: { email, id: { [Op.ne]: user.id } } })) {
+        return error(res, 'Cet email est déjà utilisé par un autre compte.', 409);
+      }
+    }
     if (nom)        updates.nom        = nom;
     if (prenom)     updates.prenom     = prenom;
-    if (email)      updates.email      = email;
+    if (email !== undefined) updates.email = email || null;
     if (statut)     updates.statut     = statut;
     if (filiere_id) updates.filiere_id = filiere_id;
     if (niveau)     updates.niveau     = niveau;
 
     await user.update(updates);
     if (statut && statut !== 'actif') await revoquer({ utilisateur_id: user.id }, 'suspension');
+    else if (updates.password) await revoquer({ utilisateur_id: user.id }, 'mot_de_passe');
 
     await audit({
       action:         'UPDATE_USER',
       utilisateur_id: req.user.id,
-      details:        { cible: user.matricule, modifications: Object.keys(updates) },
+      details:        { cible: user.matricule, modifications: Object.keys(updates).map((k) => (k === 'password' ? 'mot_de_passe' : k)) },
       ipAddress:      req.ip,
     });
 

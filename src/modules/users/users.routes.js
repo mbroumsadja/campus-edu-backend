@@ -26,7 +26,16 @@ router.post('/',
   controller.creerUtilisateur
 );
 
-router.put('/:id',         authorize('admin'), controller.modifierUtilisateur);
+router.put('/:id', authorize('admin'),
+  [
+    body('email').optional({ values: 'falsy' }).isEmail(),
+    body('niveau').optional({ values: 'falsy' }).isIn(['L1','L2','L3','M1','M2']),
+    body('filiere_id').optional({ values: 'falsy' }).isInt(),
+    body('matricule').optional().trim().notEmpty(),
+  ],
+  validate,
+  controller.modifierUtilisateur
+);
 router.patch('/:id/statut', authorize('admin'),
   [body('statut').isIn(['actif','en_attente','suspendu'])],
   validate,
