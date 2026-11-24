@@ -52,7 +52,8 @@ router.post('/',
       if (!b.annee && !b.annee_academique) throw new Error('annee_academique (ou annee) obligatoire');
       return true;
     }),
-    body('ue_id').isInt().withMessage('UE invalide'),
+    body('ue_id').if((_v, { req }) => !Array.isArray(req.body.ue_ids) || req.body.ue_ids.length === 0).isInt().withMessage('UE invalide'),
+    body('ue_ids').optional().isArray({ max: 30 }).withMessage('ue_ids : 30 UE au maximum'),
   ],
   validate,
   controller.creerSujet

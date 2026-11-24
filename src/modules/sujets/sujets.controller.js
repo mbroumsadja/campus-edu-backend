@@ -143,6 +143,12 @@ const telechargerSujet = async (req, res, next) => {
 // ──────────────────────────────────────────────────────────────────
 //  POST /sujets — Enseignant ou Admin
 // ──────────────────────────────────────────────────────────────────
+// Liste d'identifiants d'UE sans doublon (tronc commun)
+const lireUeIds = (valeur) => {
+  if (!Array.isArray(valeur)) return [];
+  return [...new Set(valeur.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+};
+
 const creerSujet = async (req, res, next) => {
   try {
     const { sujets, corriges, erreur } = lireFichiersDuCorps(req.body, req.files);
@@ -151,8 +157,21 @@ const creerSujet = async (req, res, next) => {
 
     const { titre, type, type_epreuve, session, annee, annee_academique, ue_id } = req.body;
 
-    const ue = await UE.findByPk(ue_id);
-    if (!ue) return error(res, 'UE introuvable.', 404);
+    // Tronc commun : le même sujet est copié dans plusieurs UE (une par filière), toutes les copies
+    // pointent vers les mêmes fichiers. Réservé à l'admin.
+    const ueIdsDemandes = lireUeIds(req.body.ue_ids);
+    const troncCommun = ueIdsDemandes.length > 0;
+    if (troncCommun && !estAdmin(req.user)) {
+      return error(res, 'Seul un administrateur peut enregistrer un sujet en tronc commun.', 403);
+    }
+    const idsVoulus = troncCommun ? ueIdsDemandes : [Number(ue_id)];
+    const uesTrouvees = await UE.findAll({ where: { id: idsVoulus } });
+    const uesParId = new Map(uesTrouvees.map((u) => [u.id, u]));
+    const introuvables = idsVoulus.filter((id) => !uesParId.has(id));
+    if (introuvables.length) {
+      return error(res, troncCommun ? `Unité(s) d'enseignement introuvable(s) : ${introuvables.join(', ')}.` : 'UE introuvable.', 404);
+    }
+    const ues = idsVoulus.map((id) => uesParId.get(id));
 
     // Contrôle des doublons : un même fichier ne peut être publié qu'une fois
     const shas = [...sujets, ...corriges].map((f) => f.sha256).filter(Boolean);
@@ -167,37 +186,47 @@ const creerSujet = async (req, res, next) => {
 
     const premier = sujets[0];
     const t = await sequelize.transaction();
-    let sujet;
+    const copies = [];
     try {
-      sujet = await Sujet.create({
-        titre,
-        type,                                   // ancien contrat (dérivé de type_epreuve si absent)
-        type_epreuve,
-        session,
-        annee:         annee ? parseInt(annee, 10) : undefined,
-        annee_academique,
-        ue_id,
-        enseignant_id: req.user.id,
-        depose_par:    req.user.id,
-        cheminFichier: premier.cheminFichier,
-        avecCorrige:   corriges.length > 0,
-        cheminCorrige: corriges[0]?.cheminFichier || null,
-        taille_octets: premier.tailleOctets,
-        nom_origine:   premier.nomOrigine,
-        mime:          premier.mime,
-        sha256:        premier.sha256,
-        corrige_sha256: corriges[0]?.sha256 || null,
-        statut:        estAdmin(req.user) ? 'publie' : 'en_attente',
-      }, { transaction: t });
-      await ajouterFichiers(sujet, 'sujet', sujets, { transaction: t });
-      await ajouterFichiers(sujet, 'corrige', corriges, { transaction: t });
+      for (const [i, ueCible] of ues.entries()) {
+        // L'empreinte n'est gardée que sur la première copie (elle est unique en base)
+        const sansEmpreinte = (liste) => (i === 0 ? liste : liste.map((f) => ({ ...f, sha256: null })));
+        const copie = await Sujet.create({
+          titre,
+          type,                                   // ancien contrat (dérivé de type_epreuve si absent)
+          type_epreuve,
+          session,
+          annee:         annee ? parseInt(annee, 10) : undefined,
+          annee_academique,
+          ue_id:         ueCible.id,
+          enseignant_id: req.user.id,
+          depose_par:    req.user.id,
+          cheminFichier: premier.cheminFichier,
+          avecCorrige:   corriges.length > 0,
+          cheminCorrige: corriges[0]?.cheminFichier || null,
+          taille_octets: premier.tailleOctets,
+          nom_origine:   premier.nomOrigine,
+          mime:          premier.mime,
+          sha256:        i === 0 ? premier.sha256 : null,
+          corrige_sha256: i === 0 ? (corriges[0]?.sha256 || null) : null,
+          statut:        estAdmin(req.user) ? 'publie' : 'en_attente',
+        }, { transaction: t });
+        await ajouterFichiers(copie, 'sujet', sansEmpreinte(sujets), { transaction: t });
+        await ajouterFichiers(copie, 'corrige', sansEmpreinte(corriges), { transaction: t });
+        copies.push(copie);
+      }
       await t.commit();
     } catch (err) {
       await t.rollback();
       throw err;
     }
 
-    sujet = await Sujet.findByPk(sujet.id, { include: [{ model: SujetFichier, as: 'fichiers', attributes: ['id', 'role', 'nomOrigine', 'tailleOctets', 'mime', 'ordre'] }] });
+    const include = [{ model: SujetFichier, as: 'fichiers', attributes: ['id', 'role', 'nomOrigine', 'tailleOctets', 'mime', 'ordre'] }];
+    if (troncCommun) {
+      const liste = await Sujet.findAll({ where: { id: copies.map((c) => c.id) }, include, order: [['id', 'ASC']] });
+      return created(res, { sujets: liste, total: liste.length }, `Sujet déposé dans ${liste.length} filière(s) (tronc commun).`);
+    }
+    const sujet = await Sujet.findByPk(copies[0].id, { include });
     return created(res, sujet, 'Sujet déposé avec succès.');
   } catch (err) {
     next(err);

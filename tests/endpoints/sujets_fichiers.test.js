@@ -75,3 +75,53 @@ describe('Sujets d\'examen : plusieurs sujets et plusieurs corrigés', () => {
     expect((await request(app).delete(`/api/sujets/${sujetId}/fichiers/1`)).status).toBe(401);
   });
 });
+
+describe('Sujets d\'examen en tronc commun', () => {
+  const { Sujet, SujetFichier, UE, Filiere, Ecole } = require('../../src/models');
+  const { del } = require('@vercel/blob');
+  let h; let ues = []; let m = 0;
+  const sha = () => (++m).toString(16).padStart(64, 'b');
+  const f = (nom) => ({ url: `https://abc123.public.blob.vercel-storage.com/tc/${nom}`, nomOrigine: nom, tailleFichier: 10, sha256: sha() });
+
+  beforeAll(async () => {
+    process.env.BLOB_READ_WRITE_TOKEN = 'test-token';
+    h = { Authorization: `Bearer ${(await request(app).post('/api/auth/login').send({ matricule: 'ADM-0001', password: 'Admin@1234' })).body.data.accessToken}` };
+    const ecole = await Ecole.findOne();
+    for (const code of ['TC1', 'TC2', 'TC3']) {
+      const fil = await Filiere.create({ code, nom: `Filière ${code}`, ecole_id: ecole.id, actif: true });
+      ues.push((await UE.create({ code: `${code}X101`, intitule: `UE ${code}`, niveau: 'L1', semestre: 'S1', credits: 3, actif: true, filiere_id: fil.id })).id);
+    }
+  });
+
+  const corps = (extra) => ({ titre: 'Sujet commun', type_epreuve: 'partiel', session: 'normale', annee: 2025, ...extra });
+
+  it('crée une copie par UE avec les mêmes fichiers', async () => {
+    const r = await request(app).post('/api/sujets').set(h).send(corps({ ue_ids: ues, sujets: [f('a.pdf'), f('b.pdf')], corriges: [f('c.pdf')] }));
+    expect(r.status).toBe(201);
+    expect(r.body.data.total).toBe(3);
+    const ids = r.body.data.sujets.map((s) => s.id);
+    expect(new Set(r.body.data.sujets.map((s) => s.ue_id))).toEqual(new Set(ues));
+    for (const s of r.body.data.sujets) expect(s.fichiers).toHaveLength(3);
+    expect(await SujetFichier.count({ where: { sujet_id: ids } })).toBe(9);
+    globalThis.__ids = ids;
+  });
+
+  it('supprimer une copie garde les fichiers tant qu\'une autre en a besoin', async () => {
+    del.mockClear();
+    const [a, b, c] = globalThis.__ids;
+    expect((await request(app).delete(`/api/sujets/${a}`).set(h)).status).toBe(200);
+    expect((await request(app).delete(`/api/sujets/${b}`).set(h)).status).toBe(200);
+    expect(del).not.toHaveBeenCalled();
+    expect((await request(app).delete(`/api/sujets/${c}`).set(h)).status).toBe(200);
+    expect(del).toHaveBeenCalled();
+  });
+
+  it('un enseignant ne peut pas déposer en tronc commun', async () => {
+    const bcrypt = require('bcryptjs');
+    const { Utilisateur } = require('../../src/models');
+    await Utilisateur.create({ matricule: 'ENS-0777', nom: 'E', prenom: 'N', role: 'enseignant', statut: 'actif', password: await bcrypt.hash('Ens@12345', 12) });
+    const tok = (await request(app).post('/api/auth/login').send({ matricule: 'ENS-0777', password: 'Ens@12345' })).body.data.accessToken;
+    const r = await request(app).post('/api/sujets').set({ Authorization: `Bearer ${tok}` }).send(corps({ ue_ids: ues, sujets: [f('z.pdf')] }));
+    expect(r.status).toBe(403);
+  });
+});
