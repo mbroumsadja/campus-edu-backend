@@ -20,7 +20,7 @@ const { containsText } = require('../../utils/searchText');
 // ──────────────────────────────────────────────────────────────────
 const listerSujets = async (req, res, next) => {
   try {
-    const { ue_id, type, session, annee, search, statut, page = 1, limit = 20 } = req.query;
+    const { ue_id, type, session, annee, search, statut, tri, page = 1, limit = 20 } = req.query;
     const offset = (page - 1) * limit;
 
     // Seul un admin peut lister les sujets non publiés (file de validation)
@@ -57,7 +57,8 @@ const listerSujets = async (req, res, next) => {
         { model: SujetFichier, as: 'fichiers', attributes: ['id', 'role', 'nomOrigine', 'tailleOctets', 'mime', 'ordre'] },
       ],
       attributes: { exclude: ['cheminFichier', 'cheminCorrige'] },
-      order: [['annee', 'DESC'], ['createdAt', 'DESC']],
+      // tri=recent : du plus récemment déposé au plus ancien (page admin)
+      order: tri === 'recent' ? [['createdAt', 'DESC'], ['id', 'DESC']] : [['annee', 'DESC'], ['createdAt', 'DESC']],
       limit:  parseInt(limit),
       offset: parseInt(offset),
       distinct: true,
