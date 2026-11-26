@@ -50,11 +50,11 @@ describe('Sujets d\'examen : plusieurs sujets et plusieurs corrigés', () => {
   });
 
   it('la recherche expose tous les fichiers et chacun se télécharge par son id', async () => {
-    const r = await request(app).get('/api/search/documents').query({ type: 'sujet', ue_id: ueId });
+    const r = await request(app).get('/api/search/documents').set(global.enteteCompte).query({ type: 'sujet', ue_id: ueId });
     const doc = r.body.data.documents.find((d) => d.id === sujetId && d.type_contenu === 'sujet_examen');
     expect(doc.fichiers).toHaveLength(7);
     expect(doc.fichiers[0].lien_telechargement).toContain('fichier_id=');
-    const un = await request(app).get('/api/search/documents/telecharger').query({ type: 'sujet', id: sujetId, fichier_id: 999999, apercu: '1', format: 'json' });
+    const un = await request(app).get('/api/search/documents/telecharger').set(global.enteteCompte).query({ type: 'sujet', id: sujetId, fichier_id: 999999, apercu: '1', format: 'json' });
     expect(un.status).toBe(404);
   });
 

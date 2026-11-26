@@ -29,7 +29,7 @@ describe('Recherche : pagination et tri', () => {
     }
   });
 
-  const search = (query) => request(app).get('/api/v1/search/documents').query({ q: TAG, ...query });
+  const search = (query) => request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: TAG, ...query });
 
   it('20 résultats par défaut, avec les infos de pagination', async () => {
     const res = await search();
@@ -92,7 +92,7 @@ describe('Recherche : pagination et tri', () => {
   });
 
   it('un résultat vide reste paginé', async () => {
-    const res = await request(app).get('/api/v1/search/documents').query({ q: 'zzzintrouvablezzz' });
+    const res = await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: 'zzzintrouvablezzz' });
     expect(res.body.data).toMatchObject({ nombre_resultats: 0, documents: [], pagination: { total: 0, totalPages: 1 } });
   });
 });

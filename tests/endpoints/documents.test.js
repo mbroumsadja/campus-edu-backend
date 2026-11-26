@@ -17,7 +17,7 @@ describe('GET /api/search/documents', () => {
   // Test 1 : Recherche simple par nom de document
   it('devrait retourner les documents correspondant au nom recherché', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'Cours de test' });
     
     expect(res.status).toBe(200);
@@ -30,7 +30,7 @@ describe('GET /api/search/documents', () => {
   // Test 2 : Recherche par filtre sans mot-clé
   it('devrait retourner les documents quand une filière est fournie sans terme de recherche', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ filiere: 'INF' });
     
     expect(res.status).toBe(200);
@@ -47,7 +47,7 @@ describe('GET /api/search/documents', () => {
   // Test 3 : Recherche avec filtre de niveau
   it('devrait filtrer les documents par niveau (ex: L1)', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'Cours de test', niveau: 'L1' });
     
     expect(res.status).toBe(200);
@@ -62,7 +62,7 @@ describe('GET /api/search/documents', () => {
   // Test 4 : Recherche avec filtre de filière
   it('devrait filtrer les documents par code de filière (ex: INF)', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'Cours de test', filiere: 'INF' });
     
     expect(res.status).toBe(200);
@@ -77,7 +77,7 @@ describe('GET /api/search/documents', () => {
   // Test 5 : Recherche avec filtres multiples (nom + niveau + filière)
   it('devrait appliquer plusieurs filtres simultanément', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ 
         nom: 'Cours de test', 
         niveau: 'L1', 
@@ -97,7 +97,7 @@ describe('GET /api/search/documents', () => {
   // Test 5 bis : Recherche par nom complet de la filière
   it('devrait accepter le nom complet de la filière dans le filtre filiere', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ filiere: 'Informatique' });
 
     expect(res.status).toBe(200);
@@ -113,7 +113,7 @@ describe('GET /api/search/documents', () => {
   // Test 6 : Alias de recherche global q
   it('devrait autoriser q comme alias de recherche', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ q: 'Cours de test' });
 
     expect(res.status).toBe(200);
@@ -124,7 +124,7 @@ describe('GET /api/search/documents', () => {
   // Test 7 : Recherche avec filtre d'école
   it('devrait filtrer les documents par école', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'Cours de test', ecole: 'Ecole Centrale' });
 
     expect(res.status).toBe(200);
@@ -199,7 +199,7 @@ describe('GET /api/search/documents', () => {
   // Test 10 : Vérifier la structure de la réponse
   it('devrait retourner les documents avec tous les champs requis', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'cours' });
     
     expect(res.status).toBe(200);
@@ -225,7 +225,7 @@ describe('GET /api/search/documents', () => {
   // Test 7 : Recherche qui ne retourne aucun résultat
   it('devrait retourner une liste vide si aucun document ne correspond', async () => {
     const res = await request(app)
-      .get('/api/search/documents')
+      .get('/api/search/documents').set(global.enteteCompte)
       .query({ nom: 'XXXXXXXXXXXXX_INEXISTANT_XXXXXXXXXXXXX' });
     
     expect(res.status).toBe(200);

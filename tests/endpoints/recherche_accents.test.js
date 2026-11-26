@@ -28,7 +28,7 @@ describe('Recherche sans accents', () => {
   });
 
   const docs = async (q) => {
-    const res = await request(app).get('/api/v1/search/documents').query({ q });
+    const res = await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q });
     expect(res.status).toBe(200);
     return res.body.data.documents.map((d) => d.nom || d.titre);
   };

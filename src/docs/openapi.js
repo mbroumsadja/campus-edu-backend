@@ -461,9 +461,9 @@ const spec = {
       delete: { tags: ['Écoles'], summary: 'Supprimer (admin) — refusé tant qu\'elle a des filières', security: secured,
         responses: { 200: ok('Supprimée', envelope({ type: 'object' })), ...pick(401, 403, 404, 409) } } },
 
-    '/search/documents': { get: { tags: ['Recherche'],
+    '/search/documents': { get: { tags: ['Recherche'], security: secured,
       summary: 'Rechercher des sujets et des cours (sans accents ni casse) — sujets d\'abord, année académique décroissante',
-      description: 'Fournir un terme (`q` ou `nom`), au moins un filtre, ou `recents=1` pour obtenir les derniers documents publiés. Résultats paginés : 20 par défaut, 50 au plus.',
+      description: 'Fournir un terme (`q` ou `nom`), au moins un filtre, ou `recents=1` pour obtenir les derniers documents publiés. Résultats paginés : 20 par défaut, 50 au plus. Compte connecté requis (401 sinon).',
       parameters: [
         { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Terme recherché, sans tenir compte des accents ni de la casse (« systeme » trouve « Système »).' },
         { name: 'nom', in: 'query', schema: { type: 'string' }, description: 'Alias de `q`.' },
@@ -486,7 +486,7 @@ const spec = {
         nombre_resultats: { type: 'integer', description: 'Total, toutes pages confondues.' },
         pagination: ref('Pagination') } })),
         400: err('Aucun terme ni filtre') } } },
-    '/search/documents/telecharger': { get: { tags: ['Recherche'], summary: 'Télécharger un document (route unique, 30/h pour un anonyme ; support de révision : connexion requise)',
+    '/search/documents/telecharger': { get: { tags: ['Recherche'], summary: 'Télécharger un document (route unique ; compte connecté requis)', security: secured,
       description: 'Seule route de téléchargement recommandée : sujets, corrigés et documents de cours. Répond 302 vers le CDN.',
       parameters: [
         { name: 'type', in: 'query', required: true, schema: { type: 'string', enum: ['cours', 'sujet'] } },

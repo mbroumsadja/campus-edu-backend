@@ -1,12 +1,11 @@
 // src/modules/search/search.routes.js
 const router = require('express').Router();
-const optionalAuth = require('../../middlewares/optionalAuth');
+const { verifyToken } = require('../../middlewares/auth');
 const { rechercherDocuments, telechargerDocument } = require('./search.controller');
 
-// Endpoint dédié pour rechercher des documents
-router.get('/documents', optionalAuth, rechercherDocuments);
+// Recherche et téléchargement réservés aux comptes connectés
+router.get('/documents', verifyToken, rechercherDocuments);
 
-// Endpoint public de téléchargement de documents
-router.get('/documents/telecharger', optionalAuth, telechargerDocument); 
+router.get('/documents/telecharger', verifyToken, telechargerDocument); 
 
 module.exports = router;

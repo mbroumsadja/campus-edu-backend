@@ -145,6 +145,11 @@ beforeAll(async () => {
     ue_id: ue.id,
     enseignant_id: enseignant.id,
   });
+
+  // La recherche et le téléchargement exigent un compte : en-tête prêt à l'emploi pour les tests
+  const supertest = require('supertest');
+  const connexion = await supertest(require('../src/app')).post('/api/auth/login').send({ matricule: 'ADM-0001', password: 'Admin@1234' });
+  global.enteteCompte = { Authorization: `Bearer ${connexion.body?.data?.accessToken}` };
 });
 
 afterAll(async () => {

@@ -33,7 +33,7 @@ describe('Routes de téléchargement', () => {
   });
 
   it('la route unique n\'est pas dépréciée et fonctionne sans authentification', async () => {
-    const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`).redirects(0);
+    const res = await request(app).get(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`).set(global.enteteCompte).redirects(0);
     expect(res.status).toBe(302);
     expect(res.headers.deprecation).toBeUndefined();
   });

@@ -16,7 +16,7 @@ describe('Statistiques quotidiennes', () => {
     admin = (await request(app).post('/api/v1/auth/login').send({ matricule: 'ADM-0001', password: 'Admin@1234' })).body.data.accessToken;
   });
   beforeEach(async () => { await StatQuotidienne.destroy({ where: {} }); await RechercheVide.destroy({ where: {} }); });
-  const dl = (url, token) => { const r = request(app).get(url).redirects(0); return token ? r.set('Authorization', `Bearer ${token}`) : r; };
+  const dl = (url, token) => { const r = request(app).get(url).redirects(0); return token ? r.set('Authorization', `Bearer ${token}`) : r.set(global.enteteCompte); };
 
   it('N téléchargements = UNE ligne par jour et par document, avec le bon total', async () => {
     for (let i = 0; i < 5; i += 1) await dl(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`);
@@ -38,22 +38,22 @@ describe('Statistiques quotidiennes', () => {
   });
 
   it('recherche sans résultat : terme normalisé, compté par jour', async () => {
-    for (let i = 0; i < 3; i += 1) await request(app).get('/api/v1/search/documents').query({ q: 'Thermodynamïque Quantique' });
-    await request(app).get('/api/v1/search/documents').query({ q: 'xyzzy inexistant' });
+    for (let i = 0; i < 3; i += 1) await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: 'Thermodynamïque Quantique' });
+    await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: 'xyzzy inexistant' });
     const rows = await RechercheVide.findAll({ order: [['nb', 'DESC']] });
     expect(rows[0]).toMatchObject({ terme: 'thermodynamique quantique', nb: 3 });
     expect(rows).toHaveLength(2);
   });
 
   it('une recherche avec résultats n\'est pas journalisée', async () => {
-    const res = await request(app).get('/api/v1/search/documents').query({ q: 'Sujet stats' });
+    const res = await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: 'Sujet stats' });
     expect(res.body.data.nombre_resultats).toBeGreaterThan(0);
     expect(await RechercheVide.count()).toBe(0);
   });
 
   it('tableau de bord admin : total, par jour, top documents, recherches sans résultat', async () => {
     for (let i = 0; i < 4; i += 1) await dl(`/api/v1/search/documents/telecharger?type=sujet&id=${sujet.id}`);
-    await request(app).get('/api/v1/search/documents').query({ q: 'introuvable total' });
+    await request(app).get('/api/v1/search/documents').set(global.enteteCompte).query({ q: 'introuvable total' });
     const res = await request(app).get('/api/v1/stats').set('Authorization', `Bearer ${admin}`);
     expect(res.status).toBe(200);
     const d = res.body.data;

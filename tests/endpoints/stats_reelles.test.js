@@ -34,8 +34,8 @@ describe('Statistiques réelles', () => {
   });
 
   it('volume réel de recherches : total, sans résultat, taux de réussite', async () => {
-    await request(app).get('/api/v1/search/documents?q=zzzintrouvable');
-    await request(app).get('/api/v1/search/documents?q=zzzintrouvable');
+    await request(app).get('/api/v1/search/documents?q=zzzintrouvable').set(global.enteteCompte);
+    await request(app).get('/api/v1/search/documents?q=zzzintrouvable').set(global.enteteCompte);
     const r = await get('/api/v1/stats');
     expect(r.body.data.recherches.total).toBe(2);
     expect(r.body.data.recherches.sans_resultat).toBe(2);
