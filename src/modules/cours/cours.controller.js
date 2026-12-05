@@ -29,7 +29,7 @@ const lireUeIds = (valeur) => {
 //  Query params: ue_id, type, annee, page, limit, search
 // ──────────────────────────────────────────────────────────────────
 const { refuserAccesSupport } = require('../../utils/supports');
-const { refuserSansForfait, repondreRefus } = require('../../utils/acces');
+const { refuserSansForfait, repondreRefus, accesLimite, MESSAGE_ACCES_LIMITE } = require('../../utils/acces');
 
 const listerCours = async (req, res, next) => {
   try {
@@ -45,6 +45,8 @@ const listerCours = async (req, res, next) => {
     // Les supports de révision sont séparés des cours : par défaut on ne renvoie que les cours
     // (?categorie=support pour les supports, ?categorie=tous pour les deux).
     if (categorie !== 'tous') where.categorie = categorie === 'support' ? 'support' : 'cours';
+    // Compte limité aux supports de révision : jamais de cours
+    if (accesLimite(req.user)) where.categorie = 'support';
 
     if (ue_id) where.ue_id = ue_id;
     if (type) where.type = type;
@@ -114,6 +116,7 @@ const getCours = async (req, res, next) => {
     });
 
     if (!cours) return error(res, 'Cours introuvable.', 404);
+    if (accesLimite(req.user) && cours.categorie !== 'support') return error(res, MESSAGE_ACCES_LIMITE, 403);
     if (cours.statut !== 'publie' && req.user.role === 'etudiant') {
       return error(res, 'Ce cours n\'est pas disponible.', 403);
     }

@@ -38,7 +38,7 @@ const verifyToken = async (req, res, next) => {
 
     // Vérifier que l'utilisateur existe encore et est actif
     const utilisateur = await Utilisateur.findByPk(decoded.id, {
-      attributes: ['id', 'matricule', 'nom', 'prenom', 'role', 'statut', 'filiere_id', 'niveau'],
+      attributes: ['id', 'matricule', 'nom', 'prenom', 'role', 'statut', 'filiere_id', 'niveau', 'accesRevisionSeule'],
     });
 
     if (!utilisateur) {

@@ -15,7 +15,7 @@ const optionalAuth = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const utilisateur = await Utilisateur.findByPk(decoded.id, {
-      attributes: ['id', 'matricule', 'nom', 'prenom', 'role', 'statut', 'filiere_id', 'niveau'],
+      attributes: ['id', 'matricule', 'nom', 'prenom', 'role', 'statut', 'filiere_id', 'niveau', 'accesRevisionSeule'],
     });
 
     req.user = (utilisateur && utilisateur.statut === 'actif') ? utilisateur : null;

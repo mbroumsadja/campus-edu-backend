@@ -183,6 +183,30 @@ const modifierUtilisateur = async (req, res, next) => {
 // ──────────────────────────────────────────────────────────────────
 //  PATCH /users/:id/statut  (Admin : activer / suspendre)
 // ──────────────────────────────────────────────────────────────────
+// PATCH /users/:id/acces  { revision_seule: boolean } : limiter un étudiant aux supports de révision
+const changerAcces = async (req, res, next) => {
+  try {
+    const user = await Utilisateur.findByPk(req.params.id);
+    if (!user) return error(res, 'Utilisateur introuvable.', 404);
+    if (user.role !== 'etudiant') return error(res, 'Seuls les comptes étudiants peuvent avoir un accès limité.', 400);
+
+    const { revision_seule } = req.body;
+    await user.update({ accesRevisionSeule: revision_seule });
+
+    await audit({
+      action:         revision_seule ? 'LIMIT_USER_ACCESS' : 'RESTORE_USER_ACCESS',
+      utilisateur_id: req.user.id,
+      details:        { cible: user.matricule, revisionSeule: revision_seule },
+      ipAddress:      req.ip,
+    });
+
+    return success(res, { id: user.id, acces_revision_seule: revision_seule },
+      revision_seule ? 'Accès limité aux supports de révision.' : 'Accès complet rétabli.');
+  } catch (err) {
+    next(err);
+  }
+};
+
 const changerStatut = async (req, res, next) => {
   try {
     const user = await Utilisateur.findByPk(req.params.id);
@@ -294,5 +318,5 @@ const supprimerUtilisateur = async (req, res, next) => {
 
 module.exports = {
   listerUtilisateurs, getUtilisateur, creerUtilisateur,
-  modifierUtilisateur, changerStatut, changerRole, supprimerUtilisateur,
+  modifierUtilisateur, changerStatut, changerRole, supprimerUtilisateur, changerAcces,
 };
