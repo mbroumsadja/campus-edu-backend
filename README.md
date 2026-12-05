@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (85 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -111,6 +111,7 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 |---|---|---|---|
 | GET | `/api/v1/sujets` | oui | Lister les sujets publiés |
 | POST | `/api/v1/sujets` | oui | Déposer un sujet (enseignant, admin) — un fichier déjà présent (SHA-256) est refusé |
+| DELETE | `/api/v1/sujets/{id}/fichiers/{fichierId}` | oui | Retirer un fichier (sujet ou corrigé) d'un sujet |
 | GET | `/api/v1/sujets/{id}` | oui | Détail d'un sujet |
 | PUT | `/api/v1/sujets/{id}` | oui | Modifier un sujet (propriétaire ou admin) |
 | DELETE | `/api/v1/sujets/{id}` | oui | Supprimer un sujet (propriétaire ou admin) |
@@ -145,14 +146,15 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
-| GET | `/api/v1/search/documents` | non | Rechercher des sujets et des cours (sans accents ni casse) — sujets d'abord, année académique décroissante |
-| GET | `/api/v1/search/documents/telecharger` | non | Télécharger un document (route unique, 30/h pour un anonyme ; support de révision : connexion requise) |
+| GET | `/api/v1/search/documents` | oui | Rechercher des sujets et des cours (sans accents ni casse) — sujets d'abord, année académique décroissante |
+| GET | `/api/v1/search/documents/telecharger` | oui | Télécharger un document (route unique ; compte connecté requis) |
 
 #### Upload
 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
 | POST | `/api/v1/upload/client-token` | oui | Jeton d'upload direct vers Vercel Blob (enseignant, admin) |
+| GET | `/api/v1/upload/blob-test` | oui | Diagnostic du Blob (admin) |
 | POST | `/api/v1/upload/verifier-doublon` | oui | Vérifier si un fichier existe déjà (empreinte SHA-256), avant l'upload |
 
 #### Demandes
@@ -196,6 +198,16 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 | POST | `/api/v1/paiements/{id}/verifier` | oui | Revérifier un paiement chez Fapshi et activer le forfait s'il est réussi (admin) |
 | GET | `/api/v1/paiements/{id}` | oui | État d'un de mes paiements (vérifié chez Fapshi, active le forfait si réussi) |
 | POST | `/api/v1/paiements/webhook` | non | Notification Fapshi (l'état est toujours relu chez Fapshi) |
+
+#### Classement
+
+| Méthode | Chemin | Connexion | Description |
+|---|---|---|---|
+| GET | `/api/v1/classement` | oui | Classement des étudiants de ma filière et de mon niveau |
+| GET | `/api/v1/classement/badges` | oui | Mes statistiques de révision et mes badges |
+| PATCH | `/api/v1/classement/visibilite` | oui | Apparaître ou non dans le classement |
+| POST | `/api/v1/classement/sessions` | oui | Enregistrer une session de révision terminée (rejouable grâce à client_id) |
+| POST | `/api/v1/classement/sessions/lot` | oui | Envoyer plusieurs sessions terminées hors connexion (50 au plus) |
 
 #### Statistiques
 
