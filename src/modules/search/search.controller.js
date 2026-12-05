@@ -3,7 +3,7 @@ const path = require('path');
 const { bump } = require('../../utils/audit');
 const { compterTelechargement, memoriserTelechargement, journaliserRechercheVide, compterRecherche } = require('../../utils/stats');
 const { refuserAccesSupport } = require('../../utils/supports');
-const { refuserSansForfait, repondreRefus, contexteAcces, evaluer, forfaitPour } = require('../../utils/acces');
+const { refuserSansForfait, repondreRefus, contexteAcces, evaluer, forfaitPour, accesLimite } = require('../../utils/acces');
 const { Cours, Sujet, SujetFichier, UE, Filiere, Ecole, Telechargement, CoursDocument } = require('../../models');
 const { Op, fn, col, where: whereFn } = require('sequelize');
 const { success, error } = require('../../utils/apiResponse');
@@ -312,6 +312,9 @@ const rechercherDocuments = async (req, res, next) => {
         });
       }
     });
+
+    // Compte limité aux supports de révision : la recherche ne renvoie ni cours ni sujets
+    if (accesLimite(req.user)) documents.length = 0;
 
     // Sujets d'examen avant les cours ; année académique décroissante (sans année en dernier) ; plus récent d'abord
     documents.sort((a, b) => {

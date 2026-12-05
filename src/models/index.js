@@ -117,6 +117,13 @@ const Utilisateur = sequelize.define('Utilisateur', {
     field:        'notifications_email',
     comment:      'Reçoit un mail à la publication d\'un cours ou d\'un support de sa filière et de son niveau',
   },
+  accesRevisionSeule: {
+    type:         DataTypes.BOOLEAN,
+    allowNull:    false,
+    defaultValue: false,
+    field:        'acces_revision_seule',
+    comment:      'Accès limité aux supports de révision : ni cours ni sujets d\'examen (étudiants)',
+  },
   classementVisible: {
     type:         DataTypes.BOOLEAN,
     allowNull:    false,

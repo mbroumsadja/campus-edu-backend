@@ -7,7 +7,7 @@ const { bump } = require('../../utils/audit');
 const { compterTelechargement } = require('../../utils/stats');
 const { Op }      = require('sequelize');
 const { success, created, error, paginated } = require('../../utils/apiResponse');
-const { refuserSansForfait, repondreRefus } = require('../../utils/acces');
+const { refuserSansForfait, repondreRefus, accesLimite, MESSAGE_ACCES_LIMITE } = require('../../utils/acces');
 const { downloadStoredFile } = require('../../middlewares/upload');
 const { supprimerFichiersOrphelins, repondreErreurStockage } = require('../../utils/fichiersPartages');
 const { isTrustedFileUrl } = require('../../utils/fileUrl');
@@ -22,6 +22,9 @@ const listerSujets = async (req, res, next) => {
   try {
     const { ue_id, type, session, annee, search, statut, tri, page = 1, limit = 20 } = req.query;
     const offset = (page - 1) * limit;
+
+    // Compte limité aux supports de révision : aucun sujet d'examen
+    if (accesLimite(req.user)) return paginated(res, [], 0, page, limit);
 
     // Seul un admin peut lister les sujets non publiés (file de validation)
     // Admin : ?statut=tous renvoie tous les statuts (le statut reste visible sur chaque document)
@@ -75,6 +78,7 @@ const listerSujets = async (req, res, next) => {
 // ──────────────────────────────────────────────────────────────────
 const getSujet = async (req, res, next) => {
   try {
+    if (accesLimite(req.user)) return error(res, MESSAGE_ACCES_LIMITE, 403);
     const sujet = await Sujet.findByPk(req.params.id, {
       include: [
         { model: UE, as: 'ue', include: [{ model: Filiere, as: 'filiere' }] },

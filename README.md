@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (85 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (86 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -90,6 +90,7 @@ Généré depuis `src/docs/openapi.js` (85 opérations). Les paramètres, corps 
 | PUT | `/api/v1/users/{id}` | oui | Modifier (admin) |
 | DELETE | `/api/v1/users/{id}` | oui | Supprimer (admin) |
 | PATCH | `/api/v1/users/{id}/statut` | oui | Changer le statut (admin) |
+| PATCH | `/api/v1/users/{id}/acces` | oui | Limiter un étudiant aux supports de révision, sans cours ni sujets d'examen (admin) |
 | PATCH | `/api/v1/users/{id}/role` | oui | Changer le rôle (admin : étudiant/enseignant ; super_admin : tous) |
 
 #### Cours
