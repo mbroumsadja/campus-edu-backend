@@ -62,7 +62,7 @@ La référence à jour de toutes les routes (tableau ci-dessous, généré) vien
 ### Référence complète des endpoints
 
 <!-- ENDPOINTS:DEBUT -->
-Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
+Généré depuis `src/docs/openapi.js` (81 opérations). Les paramètres, corps et réponses détaillés sont dans `/api/v1/docs`. Les routes sont aussi servies sous `/api` (alias de `/api/v1`).
 
 #### Auth
 
@@ -90,6 +90,7 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 | PUT | `/api/v1/users/{id}` | oui | Modifier (admin) |
 | DELETE | `/api/v1/users/{id}` | oui | Supprimer (admin) |
 | PATCH | `/api/v1/users/{id}/statut` | oui | Changer le statut (admin) |
+| PATCH | `/api/v1/users/{id}/acces` | oui | Limiter un étudiant aux supports de révision, sans cours ni sujets d'examen (admin) |
 | PATCH | `/api/v1/users/{id}/role` | oui | Changer le rôle (admin : étudiant/enseignant ; super_admin : tous) |
 
 #### Cours
@@ -111,6 +112,7 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 |---|---|---|---|
 | GET | `/api/v1/sujets` | oui | Lister les sujets publiés |
 | POST | `/api/v1/sujets` | oui | Déposer un sujet (enseignant, admin) — un fichier déjà présent (SHA-256) est refusé |
+| DELETE | `/api/v1/sujets/{id}/fichiers/{fichierId}` | oui | Retirer un fichier (sujet ou corrigé) d'un sujet |
 | GET | `/api/v1/sujets/{id}` | oui | Détail d'un sujet |
 | PUT | `/api/v1/sujets/{id}` | oui | Modifier un sujet (propriétaire ou admin) |
 | DELETE | `/api/v1/sujets/{id}` | oui | Supprimer un sujet (propriétaire ou admin) |
@@ -145,14 +147,15 @@ Généré depuis `src/docs/openapi.js` (78 opérations). Les paramètres, corps 
 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
-| GET | `/api/v1/search/documents` | non | Rechercher des sujets et des cours (sans accents ni casse) — sujets d'abord, année académique décroissante |
-| GET | `/api/v1/search/documents/telecharger` | non | Télécharger un document (route unique, 30/h pour un anonyme ; support de révision : connexion requise) |
+| GET | `/api/v1/search/documents` | oui | Rechercher des sujets et des cours (sans accents ni casse) — sujets d'abord, année académique décroissante |
+| GET | `/api/v1/search/documents/telecharger` | oui | Télécharger un document (route unique ; compte connecté requis) |
 
 #### Upload
 
 | Méthode | Chemin | Connexion | Description |
 |---|---|---|---|
 | POST | `/api/v1/upload/client-token` | oui | Jeton d'upload direct vers Vercel Blob (enseignant, admin) |
+| GET | `/api/v1/upload/blob-test` | oui | Diagnostic du Blob (admin) |
 | POST | `/api/v1/upload/verifier-doublon` | oui | Vérifier si un fichier existe déjà (empreinte SHA-256), avant l'upload |
 
 #### Demandes
