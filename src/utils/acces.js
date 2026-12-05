@@ -63,6 +63,10 @@ const forfaitPour = ({ type, categorie }) => {
 
 const exempte = (user) => Boolean(user && user.role !== 'etudiant');
 
+// Compte étudiant limité aux supports de révision : ni cours ni sujets d'examen
+const MESSAGE_ACCES_LIMITE = "Votre accès est limité aux supports de révision. Contactez l'administration.";
+const accesLimite = (user) => Boolean(user && user.role === 'etudiant' && user.accesRevisionSeule);
+
 // Codes de forfait actuellement valides pour un utilisateur
 const forfaitsActifsDe = async (user) => {
   if (!user) return new Set();
@@ -94,6 +98,7 @@ const evaluer = (ctx, { code, creeLe }) => {
 // Réponse 401/402 à renvoyer quand l'accès est refusé, sinon null
 const refuserSansForfait = async (user, { type, categorie, creeLe }) => {
   const code = forfaitPour({ type, categorie });
+  if (accesLimite(user) && code !== 'supports') return { status: 403, code: 'ACCES_LIMITE', message: MESSAGE_ACCES_LIMITE };
   const ctx = await contexteAcces(user);
   if (evaluer(ctx, { code, creeLe }) !== 'forfait_requis') return null;
   await assurerForfaits();
@@ -112,4 +117,5 @@ const repondreRefus = (res, refus) => res.status(refus.status).json({
 
 module.exports = {
   assurerForfaits, lireReglages, ecrireReglages, forfaitPour, contexteAcces, evaluer, refuserSansForfait, repondreRefus, exempte, forfaitsActifsDe,
+  accesLimite, MESSAGE_ACCES_LIMITE,
 };

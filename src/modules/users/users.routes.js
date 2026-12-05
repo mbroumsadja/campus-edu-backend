@@ -41,6 +41,11 @@ router.patch('/:id/statut', authorize('admin'),
   validate,
   controller.changerStatut
 );
+router.patch('/:id/acces', authorize('admin'),
+  [body('revision_seule').isBoolean({ strict: true }).withMessage('revision_seule doit être vrai ou faux')],
+  validate,
+  controller.changerAcces
+);
 router.patch('/:id/role', authorize('admin'),
   [body('role').isIn(['etudiant','enseignant','admin','super_admin'])],
   validate,

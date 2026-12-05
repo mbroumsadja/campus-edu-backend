@@ -117,6 +117,20 @@ const Utilisateur = sequelize.define('Utilisateur', {
     field:        'notifications_email',
     comment:      'Reçoit un mail à la publication d\'un cours ou d\'un support de sa filière et de son niveau',
   },
+  accesRevisionSeule: {
+    type:         DataTypes.BOOLEAN,
+    allowNull:    false,
+    defaultValue: false,
+    field:        'acces_revision_seule',
+    comment:      'Accès limité aux supports de révision : ni cours ni sujets d\'examen (étudiants)',
+  },
+  classementVisible: {
+    type:         DataTypes.BOOLEAN,
+    allowNull:    false,
+    defaultValue: true,
+    field:        'classement_visible',
+    comment:      'Apparaît dans le classement de sa filière et de son niveau (l\'étudiant peut se retirer)',
+  },
 }, {
   tableName: 'utilisateurs',
   // CE-13 : le hash et le refresh token ne sortent jamais par défaut.
@@ -470,6 +484,36 @@ const Session = sequelize.define('Session', {
 
 
 // ══════════════════════════════════════════════════════════════════
+//  MODÈLE : session de révision QCM terminée (classement et badges)
+//  Envoyée par l'application ; client_id rend l'envoi rejouable sans doublon.
+// ══════════════════════════════════════════════════════════════════
+const SessionRevision = sequelize.define('SessionRevision', {
+  id:            { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  client_id:     { type: DataTypes.STRING(64), allowNull: false, comment: 'Identifiant généré par l\'application, unique par utilisateur' },
+  support_ref:   { type: DataTypes.STRING(120), allowNull: false, comment: 'Identifiant du support de révision côté application' },
+  titre:         { type: DataTypes.STRING(200), allowNull: false },
+  mode:          { type: DataTypes.ENUM('apprentissage', 'examen', 'rythme'), allowNull: false },
+  nb_questions:  { type: DataTypes.INTEGER, allowNull: false },
+  nb_justes:     { type: DataTypes.INTEGER, allowNull: false },
+  nb_fausses:    { type: DataTypes.INTEGER, allowNull: false },
+  nb_sans_reponse: { type: DataTypes.INTEGER, allowNull: false },
+  score:         { type: DataTypes.INTEGER, allowNull: false, comment: 'Pourcentage de bonnes réponses, 0 à 100' },
+  points:        { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, comment: 'Points du classement, calculés par le serveur' },
+  duree_secondes: { type: DataTypes.INTEGER },
+  termine_le:    { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+}, {
+  tableName: 'sessions_revision',
+  timestamps: true,
+  updatedAt: false,
+  indexes: [
+    { name: 'sessions_revision_client_unique', unique: true, fields: ['utilisateur_id', 'client_id'] },
+    { fields: ['utilisateur_id', 'termine_le'] },
+    { fields: ['termine_le'] },
+  ],
+});
+
+
+// ══════════════════════════════════════════════════════════════════
 //  MODÈLE : Demande publique (sujet manquant / signalement) — CE-20
 //  L'IP n'est jamais stockée : seulement une empreinte salée (anti-doublon).
 // ══════════════════════════════════════════════════════════════════
@@ -690,6 +734,9 @@ Telechargement.belongsTo(Cours, { foreignKey: 'cours_id', as: 'cours' });
 Utilisateur.hasMany(Session, { foreignKey: { name: 'utilisateur_id', allowNull: false }, as: 'sessions', onDelete: 'CASCADE' });
 Session.belongsTo(Utilisateur, { foreignKey: { name: 'utilisateur_id', allowNull: false }, as: 'utilisateur', onDelete: 'CASCADE' });
 
+Utilisateur.hasMany(SessionRevision, { foreignKey: { name: 'utilisateur_id', allowNull: false }, as: 'sessionsRevision', onDelete: 'CASCADE' });
+SessionRevision.belongsTo(Utilisateur, { foreignKey: { name: 'utilisateur_id', allowNull: false }, as: 'utilisateur', onDelete: 'CASCADE' });
+
 UE.hasMany(Demande, { foreignKey: 'ue_id', as: 'demandes', onDelete: 'SET NULL' });
 Demande.belongsTo(UE, { foreignKey: 'ue_id', as: 'ue', onDelete: 'SET NULL' });
 Sujet.hasMany(Demande, { foreignKey: 'sujet_id', as: 'signalements', onDelete: 'SET NULL' });
@@ -702,4 +749,4 @@ Utilisateur.hasMany(AuditLog, { foreignKey: 'utilisateur_id', as: 'logs' });
 AuditLog.belongsTo(Utilisateur, { foreignKey: 'utilisateur_id', as: 'utilisateur' });
 
 
-module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, SujetFichier, Telechargement, AuditLog, Session, Demande, StatQuotidienne, RechercheVide, RechercheQuotidienne, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };
+module.exports = { sequelize, Ecole, Filiere, Utilisateur, UE, Cours, CoursDocument, Sujet, SujetFichier, Telechargement, AuditLog, Session, SessionRevision, Demande, StatQuotidienne, RechercheVide, RechercheQuotidienne, NotificationEnvoi, Parametre, Forfait, Abonnement, Paiement, InscriptionEnAttente };
