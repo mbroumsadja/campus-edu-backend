@@ -18,7 +18,7 @@ module.exports = {
       points: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       duree_secondes: { type: DataTypes.INTEGER },
       termine_le: { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.fn('now') },
-      createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.fn('now') },
+      created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.fn('now') },
     });
     await q.addIndex('sessions_revision', ['utilisateur_id', 'client_id'], { unique: true, name: 'sessions_revision_client_unique' });
     await q.addIndex('sessions_revision', ['utilisateur_id', 'termine_le']);
